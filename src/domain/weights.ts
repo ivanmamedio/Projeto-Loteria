@@ -82,8 +82,21 @@ export function atrasoPonderado(
   return peso;
 }
 // Spec-aligned helper (reference implementation from tasks_loteria.md §5.6)
-export function frequencyWeights(f: readonly number[], beta: number): number[] {
-  const mean = f.reduce((s, x) => s + x, 0) / f.length;
+export function frequencyWeights(
+  f: readonly number[],
+  beta: number,
+  // Parâmetros opcionais para média teórica sobre todo o universo
+  // mediaTeorica = (totalConcursos * dezenasPorSorteio) / universo
+  universo?: number,
+  totalConcursos?: number,
+  dezenasPorSorteio?: number,
+): number[] {
+  // Se parâmetros do universo fornecidos, usar média teórica (sem viés)
+  // Caso contrário, fallback para média empírica sobre o array fornecido
+  const mean =
+    universo !== undefined && totalConcursos !== undefined && dezenasPorSorteio !== undefined
+      ? (totalConcursos * dezenasPorSorteio) / universo
+      : f.reduce((s, x) => s + x, 0) / f.length;
   return f.map((x) => ((x + 1) / (mean + 1)) ** beta);
 }
 
