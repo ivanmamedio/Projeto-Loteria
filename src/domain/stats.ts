@@ -233,7 +233,19 @@ export function combinacoes(n: number, k: number): number {
   if (k === 0 || k === n) return 1;
   // Usar BigInt (combCached) para evitar perda de precisão em valores grandes
   // (ex.: C(100,20) ≈ 5×10^20 excede Number.MAX_SAFE_INTEGER)
+  // Nota: para valores muito grandes, a conversão para Number perde precisão.
+  // Use combCached diretamente para cálculos que exigem precisão total.
   return Number(combCached(n, Math.min(k, n - k)));
+}
+
+/**
+ * Calcula combinação usando BigInt para precisão total.
+ * Retorna BigInt para evitar perda de precisão em valores grandes (ex.: Lotomania C(100,20)).
+ */
+export function combinacoesBigInt(n: number, k: number): bigint {
+  if (k < 0 || k > n || n < 0) return 0n;
+  if (k === 0 || k === n) return 1n;
+  return combCached(n, Math.min(k, n - k));
 }
 
 export function probabilidadeAcertos(
@@ -243,11 +255,14 @@ export function probabilidadeAcertos(
   acertos: number,
 ): number {
   if (acertos < 0 || acertos > Math.min(sorteados, apostados)) return 0;
+  // Usar BigInt para precisão total no cálculo da probabilidade
   const favoraveis =
-    combinacoes(sorteados, acertos) * combinacoes(universo - sorteados, apostados - acertos);
-  const total = combinacoes(universo, apostados);
-  if (total === 0) return 0;
-  return favoraveis / total;
+    combinacoesBigInt(sorteados, acertos) *
+    combinacoesBigInt(universo - sorteados, apostados - acertos);
+  const total = combinacoesBigInt(universo, apostados);
+  if (total === 0n) return 0;
+  // Converter apenas o resultado final para Number
+  return Number(favoraveis) / Number(total);
 }
 
 export function distribuicaoAcertos(
