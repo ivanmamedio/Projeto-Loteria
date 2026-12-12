@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline - Jogo na Hora</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #fafaf9;
+      color: #1c1917;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      text-align: center;
+    }
+    .container { max-width: 400px; }
+    h1 { font-size: 2rem; margin-bottom: 1rem; color: #0d9488; }
+    p { font-size: 1.1rem; line-height: 1.6; margin-bottom: 1.5rem; color: #44403c; }
+    .btn {
+      display: inline-block;
+      padding: 0.75rem 1.5rem;
+      background: #0d9488;
+      color: white;
+      border: none;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: #0f766e; }
+    .icon { font-size: 4rem; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="icon">📴</div>
+    <h1>Você está offline</h1>
+    <p>O Jogo na Hora precisa de conexão para carregar os dados mais recentes. Verifique sua conexão e tente novamente.</p>
+    <button class="btn" onclick="window.location.reload()">Tentar novamente</button>
+  </div>
+</body>
+</html>

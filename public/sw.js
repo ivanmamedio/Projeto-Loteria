@@ -8,8 +8,10 @@ const CACHE_NAME = 'jogo-na-hora-v1';
 const STATIC_ASSETS = [
   '/Projeto-Loteria/',
   '/Projeto-Loteria/index.html',
+  '/Projeto-Loteria/offline.html',
   '/Projeto-Loteria/site.webmanifest',
   '/Projeto-Loteria/favicon.svg',
+  '/Projeto-Loteria/favicon.ico',
 ];
 
 const CACHE_STRATEGIES = {
@@ -141,9 +143,11 @@ async function cacheFirst(request) {
     }
     return response;
   } catch (error) {
-    // Fallback para página offline se disponível
-    const offline = await caches.match('/Projeto-Loteria/offline.html');
-    if (offline) return offline;
+    // Fallback para página offline se for navegação HTML
+    if (request.headers.get('accept')?.includes('text/html')) {
+      const offline = await caches.match('/Projeto-Loteria/offline.html');
+      if (offline) return offline;
+    }
     throw error;
   }
 }
@@ -187,15 +191,15 @@ async function updateData() {
   console.log('[SW] Periodic sync: update-data');
 }
 
-// Push Notifications (futuro)
+// Push Notifications (futuro) - requer assets de ícone
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   
   const data = event.data.json();
   const options = {
     body: data.body,
-    icon: '/Projeto-Loteria/assets/icon-192.png',
-    badge: '/Projeto-Loteria/assets/badge-72.png',
+    icon: '/Projeto-Loteria/favicon.svg',
+    badge: '/Projeto-Loteria/favicon.svg',
     vibrate: [100, 50, 100],
     data: data.url || '/Projeto-Loteria/',
     actions: [
