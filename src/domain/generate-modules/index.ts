@@ -84,14 +84,16 @@ export function generateGames(
 
   let rng: IRandom;
   let seed: number;
+  let seedExterno = false;
   if (typeof rngOrSeed === 'number') {
     seed = rngOrSeed;
     rng = mulberry32(seed);
   } else {
     rng = rngOrSeed;
-    // Quando um IRandom é passado externamente, gerar um seed para registro
-    // (o RNG já está em andamento, então usamos newSeed apenas para rastreamento)
-    seed = newSeed();
+    // Quando um IRandom é passado externamente, não temos acesso ao seed original.
+    // Marcamos com -1 para indicar seed externo.
+    seed = -1;
+    seedExterno = true;
   }
 
   const opcoes = request.opcoes as Record<string, unknown> | undefined;
@@ -399,6 +401,7 @@ export function generateGames(
   const metaBase = {
     algorithmVersion: ALGORITHM_VERSION,
     seed,
+    seedExterno,
     janela: janelaUsada,
     taxaAceitacao: tentativas > 0 ? aceitos / tentativas : 1,
     estrategiasAtivas: [
