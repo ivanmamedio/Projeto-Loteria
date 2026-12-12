@@ -70,7 +70,7 @@ const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
             </svg>
           </div>
           <h3>Performance Extrema</h3>
-          <p>Astro + CSS puro = carregamento instantâneo. Core Web Vitals otimizados. PWA planejado.</p>
+          <p>Astro + CSS puro = carregamento instantâneo. Core Web Vitals otimizados.</p>
         </article>
 
         <article class="trust-item">
@@ -379,6 +379,87 @@ const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
             <strong>Biome</strong><br><span class="text-sm text-muted">Lint + Format</span>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section class="section" aria-labelledby="roadmap-title" style="background: var(--color-neutral-50);">
+    <div class="container">
+      <header class="section-header">
+        <h2 id="roadmap-title">Roadmap</h2>
+        <p>Funcionalidades planejadas para futuras versões. Prioridades podem mudar com feedback da comunidade.</p>
+      </header>
+
+      <div class="grid grid-3" style="margin-top: var(--space-8);">
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true" style="background: var(--color-accent);">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+              <line x1="16" y1="2" x2="16" y2="6"/>
+              <line x1="8" y1="2" x2="8" y2="6"/>
+              <line x1="3" y1="10" x2="21" y2="10"/>
+            </svg>
+          </div>
+          <h3 class="feature-title">PWA (Progressive Web App)</h3>
+          <p class="feature-description">Instalação no dispositivo, funcionamento offline, notificações de novos sorteios e sincronização de histórico.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true" style="background: var(--color-success);">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </div>
+          <h3 class="feature-title">Mais Modalidades</h3>
+          <p class="feature-description">Dupla Sena, Timemania, Dia de Sorte e Super Sete — expandir cobertura das loterias da CAIXA.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true" style="background: var(--color-primary);">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 6v6l4 2"/>
+            </svg>
+          </div>
+          <h3 class="feature-title">Comparador de Estratégias</h3>
+          <p class="feature-description">Visualização lado a lado de E0–E4 com métricas de aceitação, diversidade e custo por lote.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true" style="background: #6366f1;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </div>
+          <h3 class="feature-title">Exportação Avançada</h3>
+          <p class="feature-description">PDF formatado, planilhas com fórmulas, QR codes para conferência no app da CAIXA.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true" style="background: #f97316;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </div>
+          <h3 class="feature-title">API Pública</h3>
+          <p class="feature-description">Endpoints para dados históricos, probabilidades e geração de jogos — para pesquisadores e desenvolvedores.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-icon" aria-hidden="true" style="background: #ec4899;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+              <path d="M2 17l10 5 10-5"/>
+              <path d="M2 12l10 5 10-5"/>
+            </svg>
+          </div>
+          <h3 class="feature-title">Acessibilidade Total</h3>
+          <p class="feature-description">WCAG 2.1 AA completo, navegação por teclado, leitores de tela, alto contraste, motion reduction.</p>
+        </article>
       </div>
     </div>
   </section>
