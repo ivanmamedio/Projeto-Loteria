@@ -71,7 +71,13 @@ export function calculateWeights(
 
   if (usarE1) {
     // Usar média teórica sobre todo o universo para evitar viés
-    const w = frequencyWeights(freqArr, beta, modalidade.universo, windowed.length, modalidade.dezenasSorteadas);
+    const w = frequencyWeights(
+      freqArr,
+      beta,
+      modalidade.universo,
+      windowed.length,
+      modalidade.dezenasSorteadas,
+    );
     weights = weights.map((x, i) => x * (w[i] ?? 1));
   }
   if (usarE2) {
