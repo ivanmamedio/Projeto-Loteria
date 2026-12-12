@@ -2,9 +2,10 @@ name: Atualizar Dados das Loterias
 
 on:
   schedule:
-    # Executa às 22h BRT (01h UTC) nos dias de sorteio: terça, quarta, quinta, sábado
+    # Executa às 22h BRT (01h UTC) de segunda a sábado
     # BRT = UTC-3, então 22h BRT = 01h UTC no dia seguinte
-    - cron: '0 1 * * 2,3,4,6'  # Terça, Quarta, Quinta, Sábado às 01h UTC
+    # Dias 1-6 = Seg-Sáb às 01h UTC = 22h BRT do dia anterior
+    - cron: '0 1 * * 1-6'  # Seg-Sáb às 01h UTC = 22h BRT do dia anterior
   workflow_dispatch:  # Permite execução manual
     inputs:
       force:
