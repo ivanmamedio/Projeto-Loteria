@@ -30,6 +30,7 @@ import Base from '../layouts/Base.astro';
           <li><a href="#f12">Diversificação F12</a></li>
           <li><a href="#f13">Variância F13</a></li>
           <li><a href="#f-fibonacci">Fibonacci</a></li>
+          <li><a href="#combinado">Combinado (E1+E3+E4)</a></li>
         </ul>
       </aside>
 
@@ -100,6 +101,11 @@ import Base from '../layouts/Base.astro';
             (dias 1–31) <strong>não aumenta a chance de ganhar</strong>, mas reduz a chance
             de dividir o prêmio com outros apostadores, pois muita gente joga datas de
             aniversário. É a única vantagem real e honesta que existe.
+          </p>
+          <p class="text-sm" style="margin-top: var(--space-3); padding: var(--space-3); background: var(--color-warning-bg, #fef3c7); border: 1px solid var(--color-warning-border, #fcd34d); border-radius: var(--radius-md);">
+            <strong>⚠ Aviso importante sobre E3:</strong> Filtros de equilíbrio (par/ímpar, soma, faixas) são amplamente conhecidos e usados por muitos apostadores. 
+            Se milhares de pessoas geram jogos com os mesmos filtros "equilibrados", a vantagem de não dividir o prêmio diminui, pois os jogos tendem a ser parecidos. 
+            Use E3 para organizar seu lote, não para esperar vantagem estatística.
           </p>
         </section>
 
@@ -181,6 +187,26 @@ const bias = (fibRatioHistorico > fibRatioTeorico ? -biasBase : biasBase) * inte
               <li><strong>Auto-equilibrante</strong>: contrabalanceia viés histórico detectado</li>
               <li><strong>Honesto</strong>: comentário explícito "NÃO altera probabilidade real"</li>
             </ul>
+          </p>
+        </section>
+
+        <section id="combinado" class="formula-card card-premium">
+          <h2>Estratégia Combinada (E1+E3+E4)</h2>
+          <p>
+            A estratégia "Combinado" aplica três vieses descritivos em sequência:
+          </p>
+          <ol style="margin-left: var(--space-4); line-height: 2; margin-top: var(--space-3);">
+            <li><strong>E1 (Frequência):</strong> Prioriza dezenas que mais saíram na janela selecionada</li>
+            <li><strong>E3 (Equilíbrio):</strong> Aplica filtros de par/ímpar, soma, faixas e desvio padrão</li>
+            <li><strong>E4 (Diversificação):</strong> Maximiza distância de Hamming entre jogos do lote</li>
+          </ol>
+          <p style="margin-top: var(--space-3);">
+            <strong>Limitação honesta:</strong> A combinação de múltiplos vieses descritivos não cria vantagem preditiva. 
+            Cada camada adiciona restrições que reduzem o espaço de combinações possíveis, 
+            o que pode diminuir a diversidade natural do lote. Use para organização, não para previsão.
+          </p>
+          <p class="text-sm text-muted" style="margin-top: var(--space-3);">
+            A taxa de aceitação dos filtros E3 é apresentada no resultado da geração como referência teórica.
           </p>
         </section>
       </div>

@@ -130,6 +130,9 @@ img { max-width: 100%; height: auto; display: block; }
 .font-medium { font-weight: 500; }
 .font-semibold { font-weight: 600; }
 .font-bold { font-weight: 700; }
+.text-warning { color: var(--color-warning); }
+.text-success { color: var(--color-success); }
+.text-error { color: var(--color-error); }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
