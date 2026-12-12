@@ -69,6 +69,13 @@ jobs:
         run: |
           echo "⚙️ Processando ETL..."
           npm run data:import
+          
+          # Extrair data mais recente e total de concursos para o commit
+          LATEST_DATE=$(grep -o '"updatedAt": "[^"]*"' public/data/*.json | head -1 | cut -d'"' -f4)
+          TOTAL_CONCURSOS=$(jq -s 'map(.concursos | length) | add' public/data/*.json)
+          
+          echo "latest-date=$LATEST_DATE" >> $GITHUB_OUTPUT
+          echo "total-concursos=$TOTAL_CONCURSOS" >> $GITHUB_OUTPUT
 
       - name: Validar dados JSON
         id: validate
@@ -93,6 +100,10 @@ jobs:
 
       - name: Commit e push das atualizações
         if: steps.check-json-changes.outputs.changed == 'true'
+        env:
+          LATEST_DATE: ${{ steps.import.outputs.latest-date || '' }}
+          TOTAL_CONCURSOS: ${{ steps.import.outputs.total-concursos || '' }}
+          TRIGGER: ${{ github.event_name == 'schedule' && 'agendamento diário' || 'execução manual' }}
         run: |
           echo "📦 Commitando atualizações..."
           git config user.name "github-actions[bot]"
@@ -102,15 +113,12 @@ jobs:
           git add data/raw/ public/data/
           
           # Criar mensagem de commit informativa
-          LATEST_DATE=$(grep -o '"updatedAt": "[^"]*"' public/data/*.json | head -1 | cut -d'"' -f4)
-          TOTAL_CONCURSOS=$(jq -s 'map(.concursos | length) | add' public/data/*.json)
-          
           git commit -m "chore(data): atualização automática dos dados das loterias
 
 - Data da importação: ${LATEST_DATE}
 - Total de concursos: ${TOTAL_CONCURSOS}
 - Fonte: LotoAgora (API CAIXA)
-- Trigger: ${github.event_name == 'schedule' && 'agendamento diário' || 'execução manual'}
+- Trigger: ${TRIGGER}
           "
           
           git push origin HEAD:${{ github.ref_name }}
