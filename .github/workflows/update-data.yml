@@ -122,7 +122,11 @@ jobs:
           "
           
           git push origin HEAD:${{ github.ref_name }}
-          echo "✅ Deploy automático iniciado (GitHub Pages)"
+          echo "✅ Push realizado, disparando deploy..."
+          gh workflow run deploy.yml --ref ${{ github.ref_name }}
+          echo "✅ Deploy disparado via workflow_dispatch"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Resumo de sucesso
         if: steps.check-json-changes.outputs.changed == 'true'
