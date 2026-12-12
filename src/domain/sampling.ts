@@ -43,16 +43,14 @@ export function sampleNoReplace(
   const resultados: number[] = [];
 
   // Fisher–Yates parcial: iterar de 0 até k-1, escolher j em [i, n-1],
-  // trocar array[i] com array[j], e pegar array[i].
+  // trocar array[i] com array[j], e pegar array[i] (que agora contém jVal).
   // Isso garante distribuição uniforme: cada combinação de k de n tem
   // a mesma probabilidade de ser sorteada.
   for (let i = 0; i < k; i++) {
     const j = i + Math.floor(safeRng(rng) * (n - i));
-    const iVal = indices[i];
-    const jVal = indices[j];
-    indices[i] = jVal;
-    indices[j] = iVal;
-    resultados.push(iVal);
+    // Troca: o item sorteado vai para posição i
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+    resultados.push(indices[i]);
   }
 
   return resultados;
