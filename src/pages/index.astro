@@ -478,7 +478,7 @@ const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
     import { loadData } from '../ui/load-data';
     import { addHistory, clearHistory, loadHistory } from '../ui/history';
     import { pad2 } from '../ui/format';
-    import { carregarStatsHero, formatarDataBR } from '../ui/stats-hero';
+    import { atualizarHeroStats } from '../ui/stats-hero';
     import { getClientBaseUrl } from '../utils/base-url';
 
     type GameResult = {
@@ -1565,38 +1565,8 @@ const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
     // Lead form removido: coleta de email sem integração funcional (ver correcoes.md §6).
     // Dados disponíveis em /dados.
 
-    // Carregar contagem de concursos para hero stats (inline)
-    (async () => {
-      try {
-        let total = 0;
-        let latestDate: Date | null = null;
-        const basePath = getClientBaseUrl();
-        for (const mod of MODALIDADES_VALIDAS) {
-          try {
-            const res = await loadData<{ concursos: { dezenas: number[]; data?: string }[] }>(`${basePath}/data/${mod}.json`);
-            if (res.ok && res.data?.concursos) {
-              total += res.data.concursos.length;
-              for (const c of res.data.concursos) {
-                if (c.data) {
-                  const d = new Date(c.data);
-                  if (!latestDate || d > latestDate) latestDate = d;
-                }
-              }
-            }
-          } catch {
-            // Silenciosamente ignora erros
-          }
-        }
-        const el = document.getElementById('stat-concursos');
-        if (el) el.textContent = total.toLocaleString('pt-BR');
-        const elDate = document.getElementById('stat-atualizado');
-        if (elDate && latestDate) {
-          elDate.textContent = latestDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-        }
-      } catch {
-        // Silenciosamente ignora erros
-      }
-    })();
+    // Carregar estatísticas do Hero (concursos analisados, última atualização)
+    atualizarHeroStats();
 
     // Inicializar modalidade ativa baseada na URL ou padrão
     const urlModalidade = params.get('modalidade');
