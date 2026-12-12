@@ -1,0 +1,299 @@
+---
+// Página "Metodologia" — Fórmulas F1–F13 e Estratégias E0–E4
+// Referência: tasks_loteria.md — T1.1 (Astro + TS estrito)
+
+import Base from '../layouts/Base.astro';
+---
+
+<Base modalidade="mega-sena">
+  <section class="page-header section-highlight">
+    <div class="container">
+      <div class="blob-top-left"></div>
+      <h1 class="display-heading">Metodologia</h1>
+      <p>
+        Fórmulas F1–F13 e estratégias E0–E4. Toda combinação tem a mesma
+        probabilidade — use este conteúdo para organizar e diversificar jogos,
+        não para prometer vantagem.
+      </p>
+    </div>
+  </section>
+
+  <section class="container bg-section">
+    <div class="content-grid">
+      <aside class="side-nav">
+        <ul>
+          <li><a href="#e0">E0 — Uniforme</a></li>
+          <li><a href="#e1">E1 — Mais Frequentes</a></li>
+          <li><a href="#e2">E2 — Mais Atrasadas</a></li>
+          <li><a href="#e3">E3 — Filtros de Equilíbrio</a></li>
+          <li><a href="#e4">E4 — Diversificar Lote</a></li>
+          <li><a href="#combinado">Combinado (E1+E3+E4)</a></li>
+          <li><a href="#f1-f3">Probabilidade F1–F3</a></li>
+          <li><a href="#f4-f7">Estatísticas F4–F7 e F13</a></li>
+          <li><a href="#f8-f9">Frequência e Atraso F8–F9</a></li>
+          <li><a href="#f10">Amostragem F10</a></li>
+          <li><a href="#f11">Filtros F11</a></li>
+          <li><a href="#f12">Diversificação F12</a></li>
+          <li><a href="#f13">Variância F13</a></li>
+          <li><a href="#f-fibonacci">Análise Fibonacci</a></li>
+        </ul>
+      </aside>
+
+      <div class="content">
+        <section id="e0" class="formula-card card-premium">
+          <h2>E0 — Uniforme (Aleatório Puro)</h2>
+          <p>
+            Seleção completamente aleatória onde cada dezena tem exatamente a mesma
+            probabilidade de ser sorteada. Serve como baseline para comparação.
+          </p>
+          <p><strong>Viés:</strong> Nenhum</p>
+          <p><strong>Uso:</strong> Referência, comparação, baseline</p>
+          <p><strong>Limitação:</strong> Não usa nenhuma informação histórica</p>
+        </section>
+
+        <section id="e1" class="formula-card card-premium">
+          <h2>E1 — Mais Frequentes</h2>
+          <p>
+            Prioriza dezenas que mais saíram na janela de análise selecionada.
+            O peso de cada dezena é calculado como:
+          </p>
+          <pre><code>w_i = ((f_i + 1) / (f̄ + 1))^β</code></pre>
+          <p>
+            Onde <code>f_i</code> é a frequência observada da dezena <code>i</code>,
+            <code>f̄</code> é a frequência teórica média <code>(N_concursos × dezenas_por_sorteio) / universo</code>,
+            e <code>β</code> controla a intensidade (padrão: 1.0).
+          </p>
+          <p><strong>Viés:</strong> Frequência passada (histórico)</p>
+          <p><strong>Uso:</strong> Ver dezenas "quentes" históricas</p>
+          <p><strong>Limitação:</strong> Não prevê futuros sorteios — falácia do jogador</p>
+        </section>
+
+        <section id="e2" class="formula-card card-premium">
+          <h2>E2 — Mais Atrasadas</h2>
+          <p>
+            Prioriza dezenas que não saem há mais tempo (maior atraso/intervalo).
+            Duas funções de decaimento disponíveis:
+          </p>
+          <ul>
+            <li><strong>Hiperbólica:</strong> <code>p_i = 1 / (1 + atraso_i / λ)</code> (padrão, λ=30)</li>
+            <li><strong>Exponencial:</strong> <code>p_i = β^(atraso_i)</code> (β=0.92)</li>
+          </ul>
+          <p><strong>Viés:</strong> Atraso passado (histórico)</p>
+          <p><strong>Uso:</strong> Ver dezenas "frias" históricas</p>
+          <p><strong>Limitação:</strong> Falácia do jogador — sorteio não tem memória</p>
+        </section>
+
+        <section id="e3" class="formula-card card-premium">
+          <h2>E3 — Filtros de Equilíbrio</h2>
+          <p>
+            Aplica filtros baseados na distribuição teórica de combinações aleatórias:
+          </p>
+          <ul>
+            <li><strong>Par/Ímpar:</strong> Intervalo baseado na distribuição hipergeométrica (80% bilateral)</li>
+            <li><strong>Soma das dezenas:</strong> Intervalo baseado na média e variância teórica (80% bilateral)</li>
+            <li><strong>Soma dos quadrados:</strong> Intervalo baseado nos momentos teóricos</li>
+            <li><strong>Faixas numéricas:</strong> Máximo por faixa de 10 dezenas</li>
+            <li><strong>Desvio padrão / Entropia / Lempel-Ziv:</strong> Filtros de padrão adicionais</li>
+          </ul>
+          <p>
+            A taxa de aceitação teórica é calculada e exibida como referência.
+          </p>
+          <p><strong>Viés:</strong> Distribuição histórica/teórica</p>
+          <p><strong>Uso:</strong> Jogos "balanceados" conforme distribuição teórica</p>
+          <p class="text-warning" style="margin-top: var(--space-3); padding: var(--space-3); background: var(--color-warning-bg, #fef3c7); border: 1px solid var(--color-warning-border, #fcd34d); border-radius: var(--radius-md);">
+            <strong>⚠ Aviso importante:</strong> Filtros de equilíbrio (par/ímpar, soma, faixas) são amplamente conhecidos e usados por muitos apostadores.
+            Se milhares de pessoas geram jogos com os mesmos filtros "equilibrados", a vantagem de não dividir o prêmio diminui, pois os jogos tendem a ser parecidos.
+            Use E3 para organizar seu lote, não para esperar vantagem estatística.
+          </p>
+          <p><strong>Limitação:</strong> Não altera probabilidade real; se muitos usam, vantagem de não dividir prêmio diminui</p>
+        </section>
+
+        <section id="e4" class="formula-card card-premium">
+          <h2>E4 — Diversificar Lote</h2>
+          <p>
+            Maximiza a diferença entre jogos do mesmo lote usando distância de Hamming
+            (número de dezenas diferentes entre dois jogos). Dois algoritmos:
+          </p>
+          <ul>
+            <li><strong>Guloso (Greedy):</strong> Seleciona iterativamente o jogo com menor sobreposição máxima</li>
+            <li><strong>Simulated Annealing:</strong> Busca estocástica para otimizar distância mínima global (opcional)</li>
+          </ul>
+          <p><strong>Viés:</strong> Diversidade combinatória</p>
+          <p><strong>Uso:</strong> Bolões, múltiplos jogos — evita jogos iguais ou muito parecidos</p>
+          <p><strong>Limitação:</strong> Limitado pelo espaço amostral; não altera probabilidade individual</p>
+        </section>
+
+        <section id="combinado" class="formula-card card-premium">
+          <h2>Combinado (E1+E3+E4)</h2>
+          <p>
+            Aplica três vieses descritivos em sequência:
+          </p>
+          <ol style="margin-left: var(--space-4); line-height: 2; margin-top: var(--space-3);">
+            <li><strong>E1 (Frequência):</strong> Prioriza dezenas que mais saíram na janela selecionada</li>
+            <li><strong>E3 (Equilíbrio):</strong> Aplica filtros de par/ímpar, soma, faixas e desvio padrão</li>
+            <li><strong>E4 (Diversificação):</strong> Maximiza distância de Hamming entre jogos do lote</li>
+          </ol>
+          <p style="margin-top: var(--space-3);">
+            <strong>Limitação honesta:</strong> A combinação de múltiplos vieses descritivos não cria vantagem preditiva.
+            Cada camada adiciona restrições que reduzem o espaço de combinações possíveis,
+            o que pode diminuir a diversidade natural do lote. Use para organização, não para previsão.
+          </p>
+          <p class="text-sm text-muted" style="margin-top: var(--space-3);">
+            A taxa de aceitação dos filtros E3 é apresentada no resultado da geração como referência teórica.
+          </p>
+        </section>
+
+        <section id="f1-f3" class="formula-card card-premium">
+          <h2>F1–F3 — Probabilidade Básica</h2>
+          <p>
+            F1: número de combinações possíveis — C(n, k) = n! / (k! · (n - k)!)
+          </p>
+          <p>
+            F2: probabilidade de acerto (ex.: Sena Mega-Sena) — 1 / C(60, 6)
+          </p>
+          <p>
+            F3: probabilidade de pelo menos k acertos em n tentativas
+          </p>
+          <p>
+            Ex.: Lotofácil — C(25, 15) = 3.268.760 combinações. Probabilidade de 15
+            acertos: <strong>1 em 3.268.760</strong>.
+          </p>
+        </section>
+
+        <section id="f4-f7" class="formula-card card-premium">
+          <h2>F4–F7 e F13 — Estatísticas</h2>
+          <p>
+            F4: frequência observada de cada dezena.
+          </p>
+          <p>
+            F5: atraso acumulado (quantos concursos sem sortear).
+          </p>
+          <p>
+            F6: valor-z da dezena — (observado - esperado) / desvio-padrão.
+          </p>
+          <p>
+            F7: qui-quadrado (χ²) — teste de uniformidade das dezenas com p-valor exato via gama incompleta.
+          </p>
+          <p>
+            F13: variância da soma de dezenas — mede a dispersão dos números.
+          </p>
+        </section>
+
+        <section id="f8-f9" class="formula-card card-premium">
+          <h2>F8–F9 — Frequência e Atraso Ponderados</h2>
+          <p>
+            F8: frequência ponderada por quantidade de concursos — <code>w_i = ((f_i + 1) / (f̄ + 1))^β</code>.
+          </p>
+          <p>
+            F9: atraso ponderado — funções decrescentes (hiperbólica ou exponencial) que reduzem o peso de dezenas muito atrasadas.
+          </p>
+        </section>
+
+        <section id="f10" class="formula-card card-premium">
+          <h2>F10 — Amostragem</h2>
+          <p>
+            Amostragem sem reposição com float em [0, 1). Implementação:
+            <code>mulberry32</code> + <code>newSeed()</code>. Fisher-Yates parcial para uniforme;
+            Efraimidis-Spirakis para ponderada.
+          </p>
+        </section>
+
+        <section id="f11" class="formula-card card-premium">
+          <h2>F11 — Filtros de Equilíbrio</h2>
+          <p>
+            Faixas teóricas de soma, soma dos quadrados, frequência de pares/
+            ímpares e intervalo de atraso. Taxa de aceitação calculada e
+            apresentada como referência teórica.
+          </p>
+          <p class="text-sm text-muted" style="margin-top: var(--space-3);">
+            <strong>Benefício real (honesto):</strong> A opção "Evitar padrão de calendário"
+            (dias 1–31) <strong>não aumenta a chance de ganhar</strong>, mas reduz a chance
+            de dividir o prêmio com outros apostadores, pois muita gente joga datas de
+            aniversário. É a única vantagem real e honesta que existe.
+          </p>
+        </section>
+
+        <section id="f12" class="formula-card card-premium">
+          <h2>F12 — Diversificação do Lote</h2>
+          <p>
+            Gera jogos distintos maximizando distância de Hamming. Exemplo
+            numérico com 6 dezenas por jogo.
+          </p>
+        </section>
+
+        <section id="f13" class="formula-card card-premium">
+          <h2>F13 — Variância da Soma</h2>
+          <p>
+            Variância da soma dos números de uma combinação. Medida de dispersão
+            usada para filtrar combinações fora da faixa teórica.
+          </p>
+        </section>
+
+        <section id="f-fibonacci" class="formula-card card-premium">
+          <h2>Análise de Fibonacci (Educativa)</h2>
+
+          <h3>Princípio</h3>
+          <p>
+            A sequência de Fibonacci (1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89…)
+            é um padrão matemático interessante para análise de distribuição e
+            espaçamento, mas <strong>NÃO confere vantagem estatística</strong> em
+            sorteios justos onde todas as combinações têm mesma probabilidade.
+          </p>
+
+          <h3>Verificação de Fibonacci</h3>
+          <p>
+            Um número <code>x</code> pertence à sequência se
+            <code>5·x² + 4</code> ou <code>5·x² − 4</code> for quadrado perfeito.
+            Implementado com <code>BigInt</code> para precisão arbitrária.
+          </p>
+
+          <h3>Análise de Distribuição no Jogo</h3>
+          <p>
+            Para cada jogo gerado, o resumo educativo mostra:
+          </p>
+          <ul>
+            <li><strong>fibonacciCount</strong>: quantas dezenas são de Fibonacci</li>
+            <li><strong>fibonacciNumbers</strong>: quais são (ex.: 5, 13, 21)</li>
+            <li><strong>maxGap</strong>: maior espaçamento entre Fibonacci consecutivos</li>
+            <li><strong>avgGap</strong>: espaçamento médio</li>
+            <li><strong>ratioToUniverse</strong>: proporção vs. total de Fibonacci no universo</li>
+          </ul>
+          <p>
+            Exemplo: <code>2 dezenas de Fibonacci (5, 13)</code> — isto descreve
+            o jogo; <strong>não altera sua probabilidade</strong>.
+          </p>
+
+          <h3>Peso Adaptativo no <code>patternWeights</code></h3>
+          <p>
+            Adicionado como <strong>9º fator</strong> no espaço log do
+            <code>patternWeights</code> (combinação geométrica de 9 fatores).
+            Intensidade configurável igual ao β de E1/E2 (Suave 0.5, Médio 1, Forte 2):
+          </p>
+          <pre><code>// Proporção teórica de Fibonacci no universo
+const fibRatioTeorico = fibs.length / universo;
+
+// Proporção observada no histórico recente (últimos 20 concursos)
+const fibRatioHistorico = fibFreq / totalDezenas;
+
+// Intensidade: 0.5 (suave) · 1.0 (médio, padrão) · 2.0 (forte)
+const intensidade = opcoes.fibonacciIntensidade ?? 1.0;
+
+// Bias: se histórico tem MAIS Fibonacci que o esperado → penaliza Fibonacci
+//       se histórico tem MENOS Fibonacci que o esperado → favorece Fibonacci
+//       sem histórico → pesos neutros (1.0)
+const biasBase = 0.15;
+const bias = (fibRatioHistorico > fibRatioTeorico ? -biasBase : biasBase) * intensidade;</code></pre>
+          <p>
+            Características:
+            <ul>
+              <li><strong>Não-invasivo</strong>: combina no espaço log (média geométrica)</li>
+              <li><strong>Intensidade ajustável</strong>: ±7.5% (suave) · ±15% (médio) · ±30% (forte)</li>
+              <li><strong>Auto-equilibrante</strong>: contrabalanceia viés histórico detectado</li>
+              <li><strong>Honesto</strong>: comentário explícito "NÃO altera probabilidade real"</li>
+            </ul>
+          </p>
+        </section>
+      </div>
+    </div>
+  </section>
+</Base>
