@@ -1,6 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
+import { executarValidacaoClient } from '../ui/validation-client';
 import { getClientBaseUrl } from '../utils/base-url';
+---
+
+<script>
+  // Executar validação no build time para pré-renderizar resultado inicial (opcional)
+  // const relatorio = await executarValidacaoClient('mega-sena');
+</script>
 ---
 
 <Base modalidade="mega-sena">
@@ -74,6 +81,8 @@ import { getClientBaseUrl } from '../utils/base-url';
   </style>
 
   <script>
+    import { executarValidacaoClient } from '../ui/validation-client';
+
     const btn = document.getElementById('btn-validar') as HTMLButtonElement;
     const select = document.getElementById('modalidade-val') as HTMLSelectElement;
     const loading = document.getElementById('validacao-loading');
@@ -98,13 +107,11 @@ import { getClientBaseUrl } from '../utils/base-url';
       resultado.style.display = 'none';
 
       try {
-        const baseClient = getClientBaseUrl();
-        const res = await fetch(`${baseClient}/api/validacao?modalidade=${modalidade}`);
-        const data = await res.json();
+        const data = await executarValidacaoClient(select.value as any);
 
         loading.style.display = 'none';
 
-        if (!res.ok || !data.success) {
+        if (!data.success) {
           throw new Error(data.erro || 'Erro na validação');
         }
 
