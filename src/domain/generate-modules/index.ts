@@ -5,7 +5,7 @@
 
 import { getCacheStats } from '../combinatorics';
 import { type IRandom, mulberry32, newSeed } from '../rng';
-import { modalidadePorId } from '../rules';
+import { maxUniverso, minUniverso, modalidadePorId } from '../rules';
 import { ultimosN } from '../stats';
 import type { Game, GameRequest } from '../types';
 import { ALGORITHM_VERSION } from '../version';
@@ -69,10 +69,10 @@ export function generateGames(
   const modalidade = modalidadePorId(request.modalidade);
 
   const dezenasValidas = request.dezenasMarcadas.filter(
-    (d) => d >= (modalidade.id === 'lotomania' ? 0 : 1) && d <= modalidade.universo,
+    (d) => d >= minUniverso(modalidade.id) && d <= maxUniverso(modalidade.id),
   );
 
-  const tamanho = request.tamanhoAposta ?? modalidade.dezenasSorteadas;
+  const tamanho = request.tamanhoAposta ?? modalidade.minDezenas;
   if (dezenasValidas.length < tamanho) {
     throw new Error('Número insuficiente de dezenas para gerar jogo.');
   }

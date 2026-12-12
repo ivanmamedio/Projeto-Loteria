@@ -2,7 +2,7 @@
  * Parse e validação da request de geração.
  */
 
-import { modalidadePorId } from '../rules';
+import { maxUniverso, minUniverso, modalidadePorId } from '../rules';
 import type { GameRequest, ModalidadeId } from '../types';
 
 export function parseRequest(input: unknown): GameRequest {
@@ -29,12 +29,12 @@ export function parseRequest(input: unknown): GameRequest {
         throw new Error('Cada dezena deve ser número ou string.');
       }
       const n = Number(x);
-      if (
-        !Number.isInteger(n) ||
-        n < (modalidade.id === 'lotomania' ? 0 : 1) ||
-        n > modalidade.universo
-      ) {
-        throw new Error(`Dezena ${n} inválida para ${modalidade.nome}.`);
+      const min = minUniverso(modalidade.id);
+      const max = maxUniverso(modalidade.id);
+      if (!Number.isInteger(n) || n < min || n > max) {
+        throw new Error(
+          `Dezena ${n} inválida para ${modalidade.nome} (faixa válida: ${min}-${max}).`,
+        );
       }
       return n;
     })

@@ -95,4 +95,57 @@ describe('generate', () => {
     expect(games.meta.jogosGerados).toBe(q);
     expect(games.meta.estrategiasAtivas).toContain('E4 (diversificação)');
   });
+
+  // A1: Lotomania deve gerar jogos com 50 dezenas (minDezenas), não 20 (dezenasSorteadas)
+  it('generateGames Lotomania usa minDezenas (50) como tamanho padrão', () => {
+    const request = parseRequest({
+      modalidade: 'lotomania',
+      dezenasMarcadas: Array.from({ length: 100 }, (_, i) => i), // 0-99
+    });
+    const games = generateGames(request, 1, mulberry32(1));
+    expect(games).toHaveLength(1);
+    for (const game of games) {
+      expect(game.dezenas).toHaveLength(50); // minDezenas = 50
+      expect(new Set(game.dezenas).size).toBe(50);
+    }
+    expect(games.meta.tamanhoAposta).toBe(50);
+  });
+
+  // A2: Lotomania deve rejeitar dezena 100 (faixa válida 0-99)
+  it('parseRequest Lotomania rejeita dezena 100', () => {
+    expect(() =>
+      parseRequest({
+        modalidade: 'lotomania',
+        dezenasMarcadas: [0, 1, 2, 99, 100], // 100 é inválido
+      }),
+    ).toThrow();
+  });
+
+  it('parseRequest Lotomania aceita dezenas 0-99', () => {
+    // Lotomania requer 50 dezenas, testar com 50 dezenas válidas na faixa 0-99
+    const dezenasValidas = Array.from({ length: 50 }, (_, i) => i); // 0-49
+    const request = parseRequest({
+      modalidade: 'lotomania',
+      dezenasMarcadas: dezenasValidas,
+    });
+    expect(request.dezenasMarcadas).toHaveLength(50);
+    expect(request.dezenasMarcadas[0]).toBe(0);
+    expect(request.dezenasMarcadas[49]).toBe(49);
+  });
+
+  // A2: Mega-Sena deve rejeitar 0 e 61
+  it('parseRequest Mega-Sena rejeita 0 e 61', () => {
+    expect(() => parseRequest({ modalidade: 'mega-sena', dezenasMarcadas: [0] })).toThrow();
+    expect(() => parseRequest({ modalidade: 'mega-sena', dezenasMarcadas: [61] })).toThrow();
+  });
+
+  // A2: Lotofácil deve rejeitar 26
+  it('parseRequest Lotofácil rejeita 26', () => {
+    expect(() => parseRequest({ modalidade: 'lotofacil', dezenasMarcadas: [26] })).toThrow();
+  });
+
+  // A2: Quina deve rejeitar 81
+  it('parseRequest Quina rejeita 81', () => {
+    expect(() => parseRequest({ modalidade: 'quina', dezenasMarcadas: [81] })).toThrow();
+  });
 });
