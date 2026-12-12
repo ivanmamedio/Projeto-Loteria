@@ -3,7 +3,7 @@
 // Referência: tasks_loteria.md — T1.1 (Astro + TS estrito)
 
 import Disclaimer from '../components/Disclaimer.astro';
-import { modalidadePorId, MODALIDADES } from '../domain/rules';
+import { MODALIDADES, modalidadePorId } from '../domain/rules';
 import Base from '../layouts/Base.astro';
 
 interface Props {
@@ -37,7 +37,7 @@ function formatarDataBR(iso: string): string {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
           </svg>
-          Site independente · Gratuito · Sem apostas · Dados oficiais CAIXA
+          Site independente · Gratuito · Sem apostas · Dados derivados via LotoAgora (CAIXA)
         </span>
 
         <h1 id="hero-title" class="hero-title">
@@ -66,7 +66,7 @@ function formatarDataBR(iso: string): string {
         <div class="hero-trust" aria-label="Indicadores de confiança">
           <div class="hero-trust-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            <span>Dados oficiais Caixa</span>
+            <span>Dados derivados via LotoAgora (CAIXA)</span>
           </div>
           <div class="hero-trust-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
@@ -287,8 +287,8 @@ function formatarDataBR(iso: string): string {
           <div class="trust-icon" aria-hidden="true">
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           </div>
-          <h3>Dados Oficiais CAIXA</h3>
-          <p>Resultados importados diretamente das fontes oficiais, com data de atualização visível em cada página.</p>
+          <h3>Dados derivados via LotoAgora (CAIXA)</h3>
+          <p>Resultados provenientes do LotoAgora (derivado da API oficial da CAIXA), com data de atualização visível em cada página.</p>
         </div>
 
         <div class="trust-item">
