@@ -35,6 +35,7 @@ export interface ModalidadeRegras {
   readonly premiacao: readonly Premiacao[];
   readonly concursosTeimosinha: readonly number[];
   readonly precoMinimo: string;
+  readonly precoReferenciaData: string; // Data de confirmação do preço (YYYY-MM-DD)
 }
 
 /**
@@ -55,6 +56,7 @@ export const MODALIDADES: ReadonlyArray<ModalidadeRegras> = [
     minDezenas: 6,
     maxDezenas: 20,
     precoMinimo: 'R$ 6,00',
+    precoReferenciaData: '2026-10-23',
     premiacao: [
       { aceitos: 6, descricao: 'Sena' },
       { aceitos: 5, descricao: 'Quina' },
@@ -70,6 +72,7 @@ export const MODALIDADES: ReadonlyArray<ModalidadeRegras> = [
     minDezenas: 15,
     maxDezenas: 20,
     precoMinimo: 'R$ 3,50',
+    precoReferenciaData: '2026-10-23',
     premiacao: [
       { aceitos: 15, descricao: '15 acertos' },
       { aceitos: 14, descricao: '14 acertos' },
@@ -87,6 +90,7 @@ export const MODALIDADES: ReadonlyArray<ModalidadeRegras> = [
     minDezenas: 5,
     maxDezenas: 15,
     precoMinimo: 'R$ 3,00',
+    precoReferenciaData: '2026-10-23',
     premiacao: [
       { aceitos: 5, descricao: 'Quina' },
       { aceitos: 4, descricao: 'Quadra' },
@@ -103,6 +107,7 @@ export const MODALIDADES: ReadonlyArray<ModalidadeRegras> = [
     minDezenas: 50,
     maxDezenas: 50,
     precoMinimo: 'R$ 3,00',
+    precoReferenciaData: '2026-10-23',
     premiacao: [
       { aceitos: 20, descricao: '20 acertos' },
       { aceitos: 19, descricao: '19 acertos' },

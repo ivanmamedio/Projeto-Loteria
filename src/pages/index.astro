@@ -3,7 +3,7 @@
 // Referência: tasks_loteria.md — T1.1 (Astro + TS estrito)
 
 import Disclaimer from '../components/Disclaimer.astro';
-import { modalidadePorId } from '../domain/rules';
+import { modalidadePorId, MODALIDADES } from '../domain/rules';
 import Base from '../layouts/Base.astro';
 
 interface Props {
@@ -19,6 +19,13 @@ try {
   modalidade = modalidadePorId('mega-sena');
 }
 const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
+
+// Formatar data YYYY-MM-DD para DD/MM/YYYY
+function formatarDataBR(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return '—';
+  return `${d.toString().padStart(2, '0')}/${m.toString().padStart(2, '0')}/${y}`;
+}
 ---
 
 <Base modalidade={modalidade}>
@@ -77,22 +84,12 @@ const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
 
         <!-- Modalidade picker -->
         <nav class="modality-picker" aria-label="Escolha a modalidade" role="group">
-          <button type="button" class="modality-card" data-modalidade="mega-sena" aria-pressed="true">
-            <span class="modality-card__label">Mega-Sena</span>
-            <span class="modality-card__meta">6 dezenas · R$ 6,00</span>
-          </button>
-          <button type="button" class="modality-card" data-modalidade="lotofacil" aria-pressed="false">
-            <span class="modality-card__label">Lotofácil</span>
-            <span class="modality-card__meta">15 dezenas · R$ 3,50</span>
-          </button>
-          <button type="button" class="modality-card" data-modalidade="quina" aria-pressed="false">
-            <span class="modality-card__label">Quina</span>
-            <span class="modality-card__meta">5 dezenas · R$ 3,00</span>
-          </button>
-          <button type="button" class="modality-card" data-modalidade="lotomania" aria-pressed="false">
-            <span class="modality-card__label">Lotomania</span>
-            <span class="modality-card__meta">50 dezenas fixo · R$ 3,00</span>
-          </button>
+          {MODALIDADES.map((mod) => (
+            <button type="button" class="modality-card" data-modalidade={mod.id} aria-pressed={mod.id === (modalidadeId ?? 'mega-sena')}>
+              <span class="modality-card__label">{mod.nome}</span>
+              <span class="modality-card__meta">{mod.dezenasSorteadas} dezenas · {mod.precoMinimo} <span class="text-muted" style="font-size: var(--text-xs);">(ref. {formatarDataBR(mod.precoReferenciaData)})</span></span>
+            </button>
+          ))}
         </nav>
 
         <!-- Modalidades disponíveis no gerador principal abaixo -->
