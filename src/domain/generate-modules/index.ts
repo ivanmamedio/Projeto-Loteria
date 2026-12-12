@@ -211,6 +211,15 @@ export function generateGames(
   let tentativas = 0;
   let aceitos = 0;
 
+  // Rastrear fallbacks aplicados (declarado aqui para ser acessível em ambos os ramos)
+  type FallbackInfo = {
+    aplicado: boolean;
+    removidos: Array<'E3' | 'E4' | 'calendario'>;
+    motivo: string;
+    taxaAceitacaoOriginal?: number;
+  };
+  const fallbacksAplicados: FallbackInfo[] = [];
+
   if (!usarE4) {
     // Modo simples: gera jogos diretamente
     const result = generateCandidates(
@@ -234,7 +243,15 @@ export function generateGames(
 
     // Fallback: se filtros muito restritivos impedem geração, relaxa filtros
     if (games.length < q && (filtrosAtivos || evitaCal) && _fallbackDepth < 2) {
+      const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
       console.warn('[generate] Filtros muito restritivos, tentando sem E3/EvitaCal...');
+      fallbacksAplicados.push({
+        aplicado: true,
+        removidos: ['E3', 'calendario'],
+        motivo:
+          'Filtros de equilíbrio (E3) e/ou evitaCalendario impediram a geração de jogos suficientes',
+        taxaAceitacaoOriginal: taxaOriginal,
+      });
       const estrategiaOriginal = opcoes?.estrategia;
       const estrategiaFiltrada = Array.isArray(estrategiaOriginal)
         ? estrategiaOriginal.filter((e) => {
@@ -262,7 +279,14 @@ export function generateGames(
 
     // Último recurso: gera sem nenhum filtro (E0) - sempre tenta, sem limite de profundidade
     if (games.length < q) {
+      const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
       console.warn('[generate] Fallback final: gerando sem filtros (E0)...');
+      fallbacksAplicados.push({
+        aplicado: true,
+        removidos: ['E3', 'E4', 'calendario'],
+        motivo: 'Todos os filtros e diversificação removidos; geração em modo uniforme (E0)',
+        taxaAceitacaoOriginal: taxaOriginal,
+      });
       return generateGames(
         {
           ...request,
@@ -303,7 +327,14 @@ export function generateGames(
       if (_fallbackDepth >= 2) {
         throw new Error('Não foi possível gerar jogos mesmo com fallbacks.');
       }
+      const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
       console.warn('[generate] E4 falhou, tentando sem diversificação...');
+      fallbacksAplicados.push({
+        aplicado: true,
+        removidos: ['E4'],
+        motivo: 'Diversificação (E4) não conseguiu gerar candidatos válidos',
+        taxaAceitacaoOriginal: taxaOriginal,
+      });
       const estrategiaOriginal = opcoes?.estrategia;
       const estrategiaFiltrada = Array.isArray(estrategiaOriginal)
         ? estrategiaOriginal.filter((e) => String(e).toLowerCase() !== 'e4')
@@ -398,6 +429,16 @@ export function generateGames(
 
   result.games = games;
 
+  // Capturar estratégias originais solicitadas
+  const estrategiasSolicitadas = {
+    e0: usarE0,
+    e1: usarE1,
+    e2: usarE2,
+    e3: usarE3,
+    e4: usarE4,
+    evitaCal,
+  };
+
   const metaBase = {
     algorithmVersion: ALGORITHM_VERSION,
     seed,
@@ -411,6 +452,9 @@ export function generateGames(
       usarE3 && 'E3 (filtros)',
       usarE4 && 'E4 (diversificação)',
     ].filter(Boolean) as string[],
+    estrategiasSolicitadas: Object.entries(estrategiasSolicitadas)
+      .filter(([, v]) => v)
+      .map(([k]) => k.toUpperCase()),
     tamanhoAposta: tamanho,
     dezenasMarcadas: dezenasValidas.length,
     universo: modalidade.universo,
@@ -419,6 +463,7 @@ export function generateGames(
     cacheHits: cacheStats.comb + cacheStats.factorial,
     cacheSize: cacheStats.comb + cacheStats.factorial,
     fallbackDepth: _fallbackDepth,
+    fallback: fallbacksAplicados.length > 0 ? fallbacksAplicados : undefined,
   };
 
   const metaWithOptional = janelaAdaptativa
