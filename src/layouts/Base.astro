@@ -163,7 +163,10 @@ const modalidade = Astro.props.modalidade || 'mega-sena';
 
         <div class="footer-bottom">
           <p>&copy; {new Date().getFullYear()} Jogo na Hora. Site independente de estudo e diversão sobre loterias da CAIXA. Sem vínculo, afiliação ou endosso da Caixa Econômica Federal. Jogo responsável. Público adulto (18+). Resultados válidos são sempre os divulgados pela CAIXA.</p>
-          <div class="flex gap-4">
+          <p style="margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted);">
+            Código aberto sob licença <a href="https://github.com/ivanmamedio/Projeto-Loteria/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>. Dados derivados dos resultados da CAIXA via <a href="https://lotoagora.com.br/" target="_blank" rel="noopener noreferrer">LotoAgora</a>.
+          </p>
+          <div class="flex gap-4" style="margin-top: var(--space-2);">
             <a href={`${base}privacidade`}>Privacidade</a>
             <a href={`${base}termos`}>Termos</a>
             <a href={`${base}llms.txt`}>llms.txt</a>

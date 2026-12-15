@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Site de consulta e geração de jogos da Loteria CAIXA",
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=20.0.0"
   },
