@@ -4,6 +4,7 @@
  */
 
 import { analyzeFibonacciDistribution } from './fibonacci';
+import { oneIn } from './probability';
 import type { ModalidadeId } from './rules';
 import { modalidadePorId } from './rules';
 
@@ -43,10 +44,16 @@ export function descreverJogo(
 ): DescricaoJogo {
   const modalidade = modalidadePorId(modalidadeId);
 
-  // Calcular probabilidade baseada no tamanho da aposta (número de dezenas marcadas)
-  const k = tamanhoAposta ?? jogo.dezenas.length ?? modalidade.dezenasSorteadas;
-  const combinacoes = calcularCombinacoes(modalidade.universo, k);
-  const probabilidade = `1 em ${combinacoes.toLocaleString('pt-BR')}`;
+  // Calcular probabilidade exata (hipergeométrica) para o prêmio máximo
+  // P(X = dezenasSorteadas) = C(dezenasSorteadas, dezenasSorteadas) * C(universo - dezenasSorteadas, aposta - dezenasSorteadas) / C(universo, aposta)
+  const aposta = tamanhoAposta ?? jogo.dezenas.length ?? modalidade.dezenasSorteadas;
+  const denominador = oneIn(
+    modalidade.universo,
+    aposta,
+    modalidade.dezenasSorteadas,
+    modalidade.dezenasSorteadas,
+  );
+  const probabilidade = denominador > 0n ? `1 em ${denominador.toLocaleString('pt-BR')}` : '—';
 
   // Análise de Fibonacci (educativa, não altera probabilidade)
   const fibAnalysis = analyzeFibonacciDistribution(jogo.dezenas, modalidade.universo);
@@ -94,39 +101,4 @@ export function descreverJogo(
     },
     resumo,
   };
-}
-
-/**
- * F1: C(n, k) = n! / (k! * (n-k)!)
- */
-function calcularCombinacoes(n: number, k: number): bigint {
-  if (k < 0 || k > n) return 0n;
-  if (k === 0 || k === n) return 1n;
-
-  const kMin = k < n - k ? k : n - k;
-
-  let numerador = 1n;
-  let denominador = 1n;
-
-  for (let i = 0; i < kMin; i++) {
-    numerador *= BigInt(n - i);
-    denominador *= BigInt(i + 1);
-    // Simplificar a fração
-    const mdc = calcularMdc(numerador, denominador);
-    numerador /= mdc;
-    denominador /= mdc;
-  }
-
-  return numerador / denominador;
-}
-
-function calcularMdc(a: bigint, b: bigint): bigint {
-  let x = a;
-  let y = b;
-  while (y !== 0n) {
-    const temp = y;
-    y = x % y;
-    x = temp;
-  }
-  return x;
 }
