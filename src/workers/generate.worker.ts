@@ -115,6 +115,7 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         cacheHits: resultado.meta.cacheHits,
         cacheSize: resultado.meta.cacheSize,
         fallbackDepth: resultado.meta.fallbackDepth,
+        fallback: resultado.meta.fallback,
         calibracao: resultado.meta.calibracao,
         janelaOtima: resultado.meta.janelaOtima,
       };
