@@ -12,10 +12,48 @@ permissions:
   id-token: write
 
 jobs:
+  wait-for-ci:
+    name: Aguardar CI passar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wait for CI workflow
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const runId = context.runId;
+            
+            // Buscar o workflow run atual
+            const { data: runs } = await github.rest.actions.listWorkflowRuns({
+              owner,
+              repo,
+              workflow_id: 'ci.yml',
+              branch: 'main',
+              per_page: 5
+            });
+            
+            // Encontrar o run mais recente que não seja o atual
+            const latestRun = runs.workflow_runs.find(r => r.id !== runId && r.status === 'completed');
+            
+            if (!latestRun) {
+              console.log('Nenhum run CI anterior encontrado, prosseguindo...');
+              return;
+            }
+            
+            if (latestRun.conclusion !== 'success') {
+              console.error(`❌ CI anterior falhou: ${latestRun.conclusion}`);
+              console.error(`🔗 Ver logs: ${latestRun.html_url}`);
+              core.setFailed('CI deve passar antes do deploy');
+            } else {
+              console.log(`✅ CI anterior passou: ${latestRun.html_url}`);
+            }
+
   build:
     name: Build Astro
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    needs: wait-for-ci
     steps:
       - name: Checkout
         uses: actions/checkout@v4

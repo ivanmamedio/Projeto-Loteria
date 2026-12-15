@@ -13,6 +13,21 @@ const modalidade = Astro.props.modalidade || 'mega-sena';
     <meta name="description" content="Jogo na Hora — Gerador gratuito de combinações de loteria com estratégias descritivas baseadas em dados oficiais da Caixa. Sem promessas falsas, 100% transparente." />
     <meta name="theme-color" content="#007A33" />
     
+    <!-- Content Security Policy (via meta tag - GitHub Pages não suporta headers HTTP) -->
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self';
+      script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net;
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+      font-src 'self' https://fonts.gstatic.com;
+      img-src 'self' data: https:;
+      connect-src 'self' https://ivanmamedio.github.io https://fonts.googleapis.com https://fonts.gstatic.com;
+      worker-src 'self' blob:;
+      manifest-src 'self';
+      frame-ancestors 'none';
+      form-action 'self';
+      base-uri 'self';
+    ">
+    
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Jogo na Hora" />

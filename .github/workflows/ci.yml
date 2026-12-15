@@ -31,6 +31,9 @@ jobs:
       - name: Executar Biome (lint + format check)
         run: npm run check
 
+      - name: Verificar tipos (TypeScript)
+        run: npx tsc --noEmit
+
       - name: Executar testes unitários (Vitest)
         run: npm run test:unit -- --coverage
 
