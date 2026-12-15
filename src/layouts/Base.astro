@@ -54,11 +54,13 @@ const modalidade = Astro.props.modalidade || 'mega-sena';
     <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
     <link rel="manifest" href={`${base}site.webmanifest`} />
     
-    <!-- Service Worker Registration -->
+    <!-- Service Worker Registration (gerado pelo @vite-pwa/astro) -->
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/Projeto-Loteria/sw.js')
+          const base = import.meta.env.BASE_URL || '/';
+          const swUrl = new URL('registerSW.js', base).href;
+          navigator.serviceWorker.register(swUrl)
             .then((registration) => {
               console.log('[SW] Registrado com escopo:', registration.scope);
             })
