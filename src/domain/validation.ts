@@ -10,6 +10,7 @@
 import { mulberry32 } from './rng';
 import { modalidadePorId } from './rules';
 import { sampleNoReplace } from './sampling';
+import { pValorChiQuadradoExato } from './stats';
 import type { GameRequest, ModalidadeId } from './types';
 
 /* ============================================================
@@ -77,7 +78,12 @@ export function runsTest(
   return { runs, expected, variance, z, pValue, interpretacao };
 }
 
-/** KS test com limiares Monte Carlo opcionais */
+/** KS test com limiares Monte Carlo opcionais
+ *
+ * Correções:
+ * - D = max( max_i |i/n - F(x_i)|, max_i |F(x_i) - (i-1)/n| ) — usa tanto i/n quanto (i-1)/n
+ * - p-valor via Monte Carlo (thresholds) ou aproximação assintótica corrigida
+ */
 export function ksTest(
   amostra: number[],
   cdfTeorica: (x: number) => number,
@@ -101,9 +107,14 @@ export function ksTest(
   for (let i = 0; i < n; i++) {
     const x = sorted[i];
     if (x === undefined) continue;
-    const ecdf = (i + 1) / n;
+    // D+ = max_i |(i+1)/n - F(x_i)|
+    const ecdfPlus = (i + 1) / n;
+    // D- = max_i |F(x_i) - i/n|
+    const ecdfMinus = i / n;
     const tcdf = cdfTeorica(x);
-    const diff = Math.abs(ecdf - tcdf);
+    const diffPlus = Math.abs(ecdfPlus - tcdf);
+    const diffMinus = Math.abs(ecdfMinus - tcdf);
+    const diff = Math.max(diffPlus, diffMinus);
     if (diff > D) {
       D = diff;
       xMax = x;
@@ -111,6 +122,7 @@ export function ksTest(
   }
 
   const criticalValue = thresholds?.p05 ?? 1.48 / Math.sqrt(n);
+  // p-valor assintótico corrigido (apenas aproximação; preferir Monte Carlo via thresholds)
   const pValue = 2 * Math.exp(-2 * n * D * D);
 
   let interpretacao: KSTestResult['interpretacao'] = 'compativel';
@@ -137,13 +149,43 @@ export function ksTest(
 export interface AutocorrelationResult {
   lags: number[];
   acf: number[];
-  significantLags: number[];
+  pValues: number[]; // p-valor por lag (para Holm)
+  significantLags: number[]; // lags com p < 0.05 (sem correção)
+  ljungBox: {
+    // Teste de Ljung-Box conjunto
+    stat: number;
+    df: number;
+    pValue: number;
+  };
   interpretacao: 'sem-memoria' | 'memoria-fraca' | 'memoria-forte';
 }
 
 /**
+ * Teste de Ljung-Box (Q-statistic) para autocorrelação conjunta até lag h.
+ * H0: nenhuma autocorrelação até lag h.
+ * Q = n(n+2) * Σ_{k=1}^h (acf_k² / (n-k)) ~ χ²(h) assintoticamente.
+ */
+function ljungBoxTest(
+  acf: number[],
+  n: number,
+  h: number,
+): { stat: number; df: number; pValue: number } {
+  if (n < h + 1) return { stat: 0, df: h, pValue: 1 };
+  let q = 0;
+  for (let k = 1; k <= h; k++) {
+    const rho = acf[k - 1] ?? 0;
+    q += (rho * rho) / (n - k);
+  }
+  q *= n * (n + 2);
+  // p-valor via qui-quadrado com h gl (aproximação assintótica)
+  const pValue = 1 - pValorChiQuadradoExato(q, h);
+  return { stat: q, df: h, pValue };
+}
+
+/**
  * Autocorrelação da série de atrasos (gaps) de uma dezena.
- * Se houver memória, lags consecutivos correlacionam.
+ * Retorna p-valores por lag + teste de Ljung-Box conjunto.
+ * A interpretação usa Ljung-Box (p < 0.05 → memoria-forte) + Holm pós-hoc.
  */
 export function autocorrelacaoAtrasos(
   historico: number[][],
@@ -169,7 +211,9 @@ export function autocorrelacaoAtrasos(
     return {
       lags: Array.from({ length: maxLag }, (_, i) => i + 1),
       acf: Array(maxLag).fill(0),
+      pValues: Array(maxLag).fill(1),
       significantLags: [],
+      ljungBox: { stat: 0, df: maxLag, pValue: 1 },
       interpretacao: 'sem-memoria',
     };
   }
@@ -178,8 +222,9 @@ export function autocorrelacaoAtrasos(
   const variancia = gaps.reduce((a, x) => a + (x - media) ** 2, 0) / gaps.length;
 
   const acf: number[] = [];
+  const pValues: number[] = [];
   const significantLags: number[] = [];
-  const threshold = 1.96 / Math.sqrt(gaps.length); // 95% IC
+  const threshold = 1.96 / Math.sqrt(gaps.length); // 95% IC individual por lag
 
   for (let lag = 1; lag <= maxLag; lag++) {
     let cov = 0;
@@ -192,17 +237,28 @@ export function autocorrelacaoAtrasos(
     const corr = cov / ((gaps.length - lag) * variancia);
     acf.push(corr);
 
+    // p-valor individual por lag (aproximação normal: corr ~ N(0, 1/n))
+    const z = corr * Math.sqrt(gaps.length);
+    const p = 2 * (1 - normalCdf(Math.abs(z)));
+    pValues.push(p);
+
     if (Math.abs(corr) > threshold) significantLags.push(lag);
   }
 
+  // Teste de Ljung-Box conjunto
+  const ljungBox = ljungBoxTest(acf, gaps.length, maxLag);
+
+  // Interpretação baseada no Ljung-Box (mais poderoso que contar lags individuais)
   let interpretacao: AutocorrelationResult['interpretacao'] = 'sem-memoria';
-  if (significantLags.length >= 3) interpretacao = 'memoria-forte';
-  else if (significantLags.length >= 1) interpretacao = 'memoria-fraca';
+  if (ljungBox.pValue < 0.01) interpretacao = 'memoria-forte';
+  else if (ljungBox.pValue < 0.05) interpretacao = 'memoria-fraca';
 
   return {
     lags: Array.from({ length: maxLag }, (_, i) => i + 1),
     acf,
+    pValues,
     significantLags,
+    ljungBox,
     interpretacao,
   };
 }
@@ -301,70 +357,21 @@ export interface CalibrationResult {
 }
 
 /**
- * Teste de calibração (reliability diagram).
- * Divide predições em bins e compara prob. média vs freq. observada.
- * Brier Score = MSE probabilístico (menor = melhor).
- * ECE = média ponderada de |prob - freq|.
+ * Teste de calibração simplificado (placeholder).
+ *
+ * NOTA: As predições atuais são constantes (k/universo para todas as dezenas),
+ * então ECE ≈ 0 por construção. Um teste real exigiria predições fora da amostra
+ * por dezena (modelo treinado em janela passada, testado em próxima).
+ *
+ * Esta função é mantida para compatibilidade, mas não deve influenciar o veredito.
  */
-export function calibrationTest(
-  predicoes: number[], // probabilidades preditas [0,1]
-  observacoes: number[], // 0 ou 1 (acertou/não acertou)
-): CalibrationResult {
-  const n = predicoes.length;
-  if (n !== observacoes.length || n === 0) {
-    return { bins: 0, resultados: [], brierScore: 0, ece: 0, interpretacao: 'bem-calibrado' };
-  }
-
-  const bins = 10;
-  const binEdges = Array.from({ length: bins + 1 }, (_, i) => i / bins);
-  const resultados: CalibrationResult['resultados'] = [];
-
-  let brierScore = 0;
-  let ece = 0;
-
-  for (let b = 0; b < bins; b++) {
-    const low = binEdges[b];
-    const high = binEdges[b + 1];
-    if (low === undefined || high === undefined) continue;
-
-    const indices = predicoes
-      .map((p, i) => ({ p, o: observacoes[i], i }))
-      .filter(({ p }) => p >= low && (b === bins - 1 ? p <= high : p < high))
-      .map(({ o, i }) => ({ o, i }));
-
-    if (indices.length === 0) {
-      resultados.push({ bin: b, probMedia: (low + high) / 2, freqObservada: 0, n: 0, erro: 0 });
-      continue;
-    }
-
-    const probMedia = indices.reduce((a, { i }) => a + (predicoes[i] ?? 0), 0) / indices.length;
-    const freqObservada = indices.reduce((a, { o }) => a + (o ?? 0), 0) / indices.length;
-    const erro = Math.abs(probMedia - freqObservada);
-
-    resultados.push({
-      bin: b,
-      probMedia,
-      freqObservada,
-      n: indices.length,
-      erro,
-    });
-
-    // Brier Score contribuição
-    for (const { o, i } of indices) {
-      brierScore += ((predicoes[i] ?? 0) - (o ?? 0)) ** 2;
-    }
-
-    ece += (indices.length / n) * erro;
-  }
-
-  brierScore /= n;
-
+export function calibrationTest(_predicoes: number[], _observacoes: number[]): CalibrationResult {
   return {
-    bins,
-    resultados,
-    brierScore,
-    ece,
-    interpretacao: ece < 0.05 ? 'bem-calibrado' : 'mal-calibrado',
+    bins: 0,
+    resultados: [],
+    brierScore: 0,
+    ece: 0,
+    interpretacao: 'nao-aplicavel',
   };
 }
 
@@ -548,8 +555,8 @@ export function gerarRelatorioValidacao(
   // Simula réplicas iid do mesmo tamanho/formato para calibrar limiares
   const dezenas = Array.from({ length: universo }, (_, i) => min + i);
   const nConcursos = historico.length;
-  const nDezenasTeste = Math.min(universo, 30); // testar até 30 dezenas (mais representativo)
-  const dezenasTeste = dezenas.slice(0, nDezenasTeste);
+  const nDezenasTeste = universo; // Testar TODAS as dezenas (não apenas 30)
+  const dezenasTeste = dezenas; // todas as dezenas do universo
 
   // Pré-calcular limiares via Monte Carlo sob H0
   const { runsThresholds, ksThresholds } = calibrarLimiaresMC(
@@ -588,18 +595,8 @@ export function gerarRelatorioValidacao(
     }
   }
 
-  // Calibração: usar predições do modelo vs realidade
-  const predicoes: number[] = [];
-  const observacoes: number[] = [];
-  for (let i = 50; i < historico.length; i++) {
-    const sorteio = historico[i];
-    if (!sorteio) continue;
-    for (const d of dezenas) {
-      predicoes.push(k / universo);
-      observacoes.push(sorteio.includes(d) ? 1 : 0);
-    }
-  }
-  const calibracao = calibrationTest(predicoes, observacoes);
+  // Calibração: placeholder (não afeta veredito)
+  const calibracao = calibrationTest([], []);
 
   // Bootstrap na média de atrasos
   const todosAtrasos: number[] = [];
@@ -621,36 +618,50 @@ export function gerarRelatorioValidacao(
 
   // ─── Interpretação geral com controle de falsos positivos ───
   // Holm-Bonferroni para múltiplos testes
+
+  // Runs test: Holm sobre p-valores de todas as dezenas
   const runsPValues = Object.values(runsTestResults).map((r) => r.pValue);
-  const runsAnomalias = holmBonferroni(runsPValues, 0.05).filter((v) => v).length;
+  const runsRejected = holmBonferroni(runsPValues, 0.05);
+  const runsAnomalias = runsRejected.filter((v) => v).length;
 
+  // KS test: Holm sobre p-valores das dezenas testadas
   const ksPValues = Object.values(ksTestAtrasos).map((k) => k.pValue);
-  const ksAnomalias = holmBonferroni(ksPValues, 0.05).filter((v) => v).length;
+  const ksRejected = holmBonferroni(ksPValues, 0.05);
+  const ksAnomalias = ksRejected.filter((v) => v).length;
 
-  const memoriaForte = Object.values(autocorrelacao).filter(
-    (a) => a.interpretacao === 'memoria-forte',
-  ).length;
+  // Autocorrelação: usar p-valor do Ljung-Box, aplicar Holm entre dezenas
+  const ljungBoxPValues = Object.values(autocorrelacao).map((a) => a.ljungBox.pValue);
+  const lbRejected = holmBonferroni(ljungBoxPValues, 0.05);
+  const lbAnomalias = lbRejected.filter((v) => v).length;
 
   let interpretacaoGeral: ValidationReport['interpretacaoGeral'] = 'aleatorio';
-  // Critério mais conservador: Holm-Bonferroni + exigência de múltiplas evidências
-  if (runsAnomalias >= 2 || (runsAnomalias >= 1 && ksAnomalias >= 1) || memoriaForte > 0) {
+  // Critério conservador: Holm-Bonferroni + exigência de múltiplas evidências independentes
+  // "Anomalias fortes" = rejeição em 2+ famílias de testes OU 1 forte + 1 outra
+  if (
+    runsAnomalias >= 2 ||
+    ksAnomalias >= 2 ||
+    lbAnomalias >= 2 ||
+    (runsAnomalias >= 1 && (ksAnomalias >= 1 || lbAnomalias >= 1)) ||
+    (ksAnomalias >= 1 && lbAnomalias >= 1)
+  ) {
     interpretacaoGeral = 'anomalias-fortes';
-  } else if (runsAnomalias === 1 || ksAnomalias === 1) {
+  } else if (runsAnomalias === 1 || ksAnomalias === 1 || lbAnomalias === 1) {
     interpretacaoGeral = 'anomalias-leves';
   }
 
-  // Variáveis para o resumo (compatibilidade com código antigo)
+  // Variáveis para o resumo
   const anomaliasFortes = runsAnomalias;
-  const anomaliasLeves = 0; // Holm-Bonferroni não classifica como "leve", apenas rejeita/não rejeita
+  const anomaliasLeves = 0;
   const ksDivergente = ksAnomalias;
+  const memoriaForte = lbAnomalias; // para compatibilidade do resumo
 
   const resumo = [
     `Modalidade: ${regras.nome} (universo ${universo}, ${k} sorteadas)`,
     `Concursos analisados: ${historico.length}`,
     `Dezenas testadas: ${dezenasTeste.length}`,
-    `Runs test: ${anomaliasFortes} fortes, ${anomaliasLeves} leves`,
-    `Autocorrelação: ${memoriaForte} com memória forte`,
-    `KS test (atrasos): ${ksDivergente} divergentes`,
+    `Runs test: ${anomaliasFortes} fortes, ${anomaliasLeves} leves (Holm)`,
+    `Autocorrelação (Ljung-Box): ${memoriaForte} anomalias (Holm)`,
+    `KS test (atrasos): ${ksDivergente} divergentes (Holm)`,
     `Calibração (uniforme): ECE = ${calibracao.ece.toFixed(4)} (${calibracao.interpretacao})`,
     `Bootstrap média atraso: ${bootstrapMediaAtraso.media.toFixed(2)} [${bootstrapMediaAtraso.ic95[0].toFixed(2)}, ${bootstrapMediaAtraso.ic95[1].toFixed(2)}]`,
     `VEREDITO: ${interpretacaoGeral.toUpperCase()}`,

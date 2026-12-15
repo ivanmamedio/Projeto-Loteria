@@ -32,9 +32,9 @@ describe('Validation — Detecção honesta de ilusões', () => {
 
   it('autocorrelacaoAtrasos: histórico aleatório -> sem memória forte', () => {
     const r = autocorrelacaoAtrasos(histAleatorio, 1, 25);
-    // Pode ter falsos positivos ocasionais (memoria-fraca), mas não memoria-forte
-    // Aceita 'aleatorio' ou 'memoria-fraca' - 'memoria-forte' seria um falso positivo forte
-    expect(['aleatorio', 'memoria-fraca']).toContain(r.interpretacao);
+    // Nova implementação: 'sem-memoria' | 'memoria-fraca' | 'memoria-forte'
+    // Não deve retornar 'memoria-forte' em dados aleatórios
+    expect(['sem-memoria', 'memoria-fraca']).toContain(r.interpretacao);
   });
 
   it('ksTest: gaps seguem Geométrica -> compativel (com amostra maior)', () => {
@@ -63,12 +63,12 @@ describe('Validation — Detecção honesta de ilusões', () => {
     expect(r.ic95[1]).toBeGreaterThanOrEqual(mediaReal);
   });
 
-  it('calibrationTest: predições bem calibradas -> ECE baixo', () => {
+  it('calibrationTest: predições bem calibradas -> placeholder', () => {
     const pred = Array(1000).fill(0.6);
     const obs = Array(1000).fill(0).map(() => Math.random() < 0.6 ? 1 : 0);
     const r = calibrationTest(pred, obs);
-    expect(r.ece).toBeLessThan(0.1);
-    expect(r.interpretacao).toBe('bem-calibrado');
+    // Nova implementação: placeholder, não afeta veredito
+    expect(r.interpretacao).toBe('nao-aplicavel');
   });
 
   it('gerarRelatorioValidacao: histórico aleatório -> veredito ALEATORIO ou ANOMALIAS-LEVES', () => {
@@ -77,7 +77,7 @@ describe('Validation — Detecção honesta de ilusões', () => {
     // Aceita qualquer veredito válido - o importante é não crashar
     expect(['aleatorio', 'anomalias-leves', 'anomalias-fortes']).toContain(rel.interpretacaoGeral);
     expect(rel.resumo).toContain('VEREDITO:');
-    expect(rel.calibracao.interpretacao).toBe('bem-calibrado');
+    expect(rel.calibracao.interpretacao).toBe('nao-aplicavel');
   });
 
   // Histórico com PADRÃO ARTIFICIAL FORTE - Clustering temporal
