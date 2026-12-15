@@ -420,22 +420,29 @@ export function fibonacciPesos(ctx: PatternContext): number[] {
  * @param ctx - Contexto com histórico, universo, dezenas válidas, k
  * @param useBMA - Se true, usa Bayesian Model Averaging para aprender pesos dos fatores
  * @returns Pesos combinados normalizados
+ *
+ * Fatores incluídos (bem fundamentados, não contraditórios):
+ * - coocorrenciaPesos: PMI de co-ocorrência (estatística bem fundamentada)
+ * - slidingWindowPesos: frequência em janela deslizante (descritivo)
+ * - geometriaPesos: distribuição geométrica de gaps (descritivo)
+ *
+ * Fatores REMOVIDOS (contraditórios/sem base):
+ * - energiaPesos: penaliza atraso (exp(-atraso/T)) enquanto E2 premia atraso
+ * - markovPesos: condiciona em pares do último sorteio (base fraca)
+ * - quantumWalkPesos: caminhada em ciclo sobre índices (sem base, efeito 1-5%)
+ * - fibonacciPesos: falácia do apostador (reduz peso quando freq > esperada)
+ * - interferenciaPesos: conta duas vezes fatores já incluídos
  */
 export function patternWeights(ctx: PatternContext, useBMA = false): number[] {
   const { dezenasValidas, historico } = ctx;
   const n = dezenasValidas.length;
 
-  // Calcular todos os fatores
+  // Calcular apenas fatores bem fundamentados
   const cooc = coocorrenciaPesos(ctx);
   const slide = slidingWindowPesos(ctx);
-  const ener = energiaPesos(ctx);
-  const mkv = markovPesos(ctx);
-  const qw = quantumWalkPesos(ctx);
   const geom = geometriaPesos(ctx);
-  const fib = fibonacciPesos(ctx);
-  const interf = interferenciaPesos(slide, ener);
 
-  const fatores = [cooc, slide, ener, mkv, qw, geom, fib, interf];
+  const fatores = [cooc, slide, geom];
   const numFatores = fatores.length;
 
   // BMA: aprende pesos dos fatores via cross-validation no histórico
@@ -514,31 +521,35 @@ function aprenderPesosBMA(ctx: PatternContext, fatores: number[][]): number[] {
 
       let ll = 0;
 
+      // Pré-calcular frequências uma vez por concurso
+      const freqTreino: number[] = new Array(universo).fill(0);
+      for (const sorteio of historicoTreino) {
+        for (const d of sorteio) {
+          const idx = universo === 100 ? d : d - 1;
+          if (idx >= 0 && idx < universo) freqTreino[idx]++;
+        }
+      }
+      const totalSorteios = historicoTreino.length;
+
+      // Suavização Beta (Jeffreys: α = 0.5)
+      const alpha = 0.5;
+
       // Todas as dezenas do universo
       for (let d = 0; d < universo; d++) {
         const dezena = universo === 100 ? d : d + 1;
         const idx = indiceDezena.get(dezena);
         if (idx === undefined) continue;
 
-        // Calcular frequência da dezena no treino
-        let freq = 0;
-        for (const sorteio of historicoTreino) {
-          if (sorteio.includes(dezena)) freq++;
-        }
-        const totalSorteios = historicoTreino.length;
-
-        // Suavização Beta (Jeffreys: α = 0.5)
-        const alpha = 0.5;
+        const freq = freqTreino[d];
         const p = Math.max(1e-10, Math.min(1 - 1e-10, (freq + alpha) / (totalSorteios + 1)));
 
         // Peso do fator modula a probabilidade base
         const peso = Math.max(fator[idx] ?? 1, 1e-10);
-        // Normalizar: probabilidade = p_uniforme * peso / media_pesos
-        // Mas mantemos simples: prob = p * peso_normalizado
-        const pesoNorm = peso / dezenasValidas.length;
-        const prob = Math.max(1e-10, Math.min(1 - 1e-10, pesoNorm));
+        // Normalizar: prob = p * peso / (peso médio)
+        const pesoMedio = fator.reduce((a, b) => a + b, 0) / fator.length;
+        const prob = Math.max(1e-10, Math.min(1 - 1e-10, p * (peso / pesoMedio)));
 
-        const y = historicoTreino[historicoTreino.length - 1]?.includes(dezena) ? 1 : 0;
+        const y = concursoAtual.includes(dezena) ? 1 : 0;
         // Log-loss Bernoulli
         ll += y * Math.log(prob) + (1 - y) * Math.log(1 - prob);
       }
@@ -605,20 +616,94 @@ export function patternFilter(
   universo: number,
   historico?: number[][],
 ): boolean {
+  // 1. Verificar desvio dos gaps (sd/mean impossível > 3 para k <= 11)
+  // Máximo teórico de sd/mean para gaps de k dezenas é sqrt(k-2) < 3 para k <= 11
   const sd = gapsDesvio(dezenas);
   const mediaGap =
     dezenas.length > 1 ? (Math.max(...dezenas) - Math.min(...dezenas)) / (dezenas.length - 1) : 1;
-  if (sd > mediaGap * 3) return false;
+  if (mediaGap > 0 && sd / mediaGap > Math.sqrt(dezenas.length - 2) * 0.95) return false;
+
+  // 2. Entropia por faixas (F12) - mantém
   const H = entropiaCombinacao(dezenas, universo);
   const maxH = Math.log2(Math.max(2, Math.ceil(universo / 10)));
   if (H < maxH * 0.15) return false;
-  // Tipicidade via Lempel-Ziv: complexidade do jogo deve estar dentro de 2σ do histórico
-  if (historico && historico.length > 5) {
-    const comps = historico.map((h) => lempelZivComplexity(h));
-    const media = comps.reduce((a, b) => a + b, 0) / comps.length;
-    const sdh = Math.sqrt(comps.reduce((a, c) => a + (c - media) ** 2, 0) / comps.length);
-    const cj = lempelZivComplexity(dezenas);
-    if (Math.abs(cj - media) > 2 * (sdh || 0.05)) return false;
+
+  // 3. Tipicidade via Lempel-Ziv REMOVIDA - era quebrada:
+  // - Binarizava lista ORDENADA pela mediana -> sempre 000...111 -> complexidade constante
+  // - Recalculava para TODO histórico a cada candidato (O(candidatos * janela))
+  // - sdh = 0 caía no fallback 0.05
+  // Substituído por: verificar se padrão de gaps é atípico via qui-quadrado
+  if (historico && historico.length > 20) {
+    const gapsObservados = gapsDeHistorico(historico);
+    const gapsTeste = gapsDeDezenas(dezenas);
+    if (gapsObservados.length > 0 && gapsTeste.length > 0) {
+      const qui2 = quiQuadradoGaps(gapsTeste, gapsObservados);
+      // p < 0.01 -> padrão atípico
+      if (qui2 > 10) return false; // limiar conservador
+    }
   }
+
   return true;
+}
+
+/**
+ * Extrai todos os gaps (intervalos entre dezenas consecutivas) de um histórico
+ */
+function gapsDeHistorico(historico: number[][]): number[] {
+  const gaps: number[] = [];
+  for (const sorteio of historico) {
+    const sorted = [...sorteio].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) {
+      gaps.push(sorted[i] - sorted[i - 1]);
+    }
+  }
+  return gaps;
+}
+
+/**
+ * Extrai gaps de uma única combinação
+ */
+function gapsDeDezenas(dezenas: number[]): number[] {
+  const sorted = [...dezenas].sort((a, b) => a - b);
+  const gaps: number[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    gaps.push(sorted[i] - sorted[i - 1]);
+  }
+  return gaps;
+}
+
+/**
+ * Qui-quadrado simplificado entre gaps observados e esperados
+ * (para uso no patternFilter, não para teste estatístico rigoroso)
+ */
+function quiQuadradoGaps(gapsObs: number[], gapsExp: number[]): number {
+  if (gapsObs.length === 0 || gapsExp.length === 0) return 0;
+
+  // Histograma de gaps (1 a 10+)
+  const maxGap = Math.max(...gapsObs, ...gapsExp, 10);
+  const bins = Math.min(maxGap, 10);
+  const histObs = new Array(bins + 1).fill(0);
+  const histExp = new Array(bins + 1).fill(0);
+
+  for (const g of gapsObs) {
+    const b = Math.min(g, bins);
+    histObs[b]++;
+  }
+  for (const g of gapsExp) {
+    const b = Math.min(g, bins);
+    histExp[b]++;
+  }
+
+  const nObs = gapsObs.length;
+  const nExp = gapsExp.length;
+
+  let qui2 = 0;
+  for (let i = 1; i <= bins; i++) {
+    const obs = histObs[i];
+    const exp = histExp[i] * (nObs / nExp);
+    if (exp > 0) {
+      qui2 += (obs - exp) ** 2 / exp;
+    }
+  }
+  return qui2;
 }
