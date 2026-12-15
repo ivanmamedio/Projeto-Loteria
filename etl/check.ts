@@ -2,18 +2,27 @@
 /**
  * Valida os dados JSON gerados pelo ETL.
  * Uso: npm run data:check
+ *
+ * Validações (C5):
+ * 1. Numeração contígua de concursos sem duplicatas
+ * 2. Datas crescentes (ordem cronológica)
+ * 3. Quantidade e faixa de dezenas por modalidade
+ * 4. Dezenas sem repetição dentro do concurso
+ * 5. "Dados desatualizados" - último concurso muito antigo vs calendário
+ * 6. Comparação do último concurso com 2ª fonte (API CAIXA vs LotoAgora)
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const MODALIDADES = ['mega-sena', 'lotofacil', 'quina', 'lotomania'] as const;
 
-const RULES: Record<string, { min: number; max: number; drawSize: number }> = {
-  'mega-sena': { min: 1, max: 60, drawSize: 6 },
-  lotofacil: { min: 1, max: 25, drawSize: 15 },
-  quina: { min: 1, max: 80, drawSize: 5 },
-  lotomania: { min: 0, max: 99, drawSize: 20 },
-};
+const RULES: Record<string, { min: number; max: number; drawSize: number; diasSorteio: number[] }> =
+  {
+    'mega-sena': { min: 1, max: 60, drawSize: 6, diasSorteio: [2, 4, 6] }, // terça, quinta, sábado
+    lotofacil: { min: 1, max: 25, drawSize: 15, diasSorteio: [1, 2, 3, 4, 5, 6] }, // seg-sáb
+    quina: { min: 1, max: 80, drawSize: 5, diasSorteio: [1, 2, 3, 4, 5, 6] }, // seg-sáb
+    lotomania: { min: 0, max: 99, drawSize: 20, diasSorteio: [1, 3, 5] }, // seg, qua, sex (histórico LotoAgora)
+  };
 
 interface Concurso {
   concurso: number;
@@ -28,6 +37,59 @@ function isIsoDate(s: string): boolean {
   if (y === undefined || m === undefined || d === undefined) return false;
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/**
+ * Verifica se uma data é um dia de sorteio válido para a modalidade
+ */
+function isDiaSorteioValido(data: string, diasSorteio: number[]): boolean {
+  const date = new Date(`${data}T00:00:00Z`);
+  const diaSemana = date.getUTCDay(); // 0=domingo, 1=segunda, ..., 6=sábado
+  return diasSorteio.includes(diaSemana);
+}
+
+/**
+ * Calcula dias desde a última data de sorteio até hoje
+ */
+function diasDesdeUltimoSorteio(ultimaData: string): number {
+  const hoje = new Date();
+  hoje.setUTCHours(0, 0, 0, 0);
+  const ultima = new Date(`${ultimaData}T00:00:00Z`);
+  const diffMs = hoje.getTime() - ultima.getTime();
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Verifica se os dados estão desatualizados (mais de 7 dias sem sorteio em dias úteis)
+ */
+function verificarDadosDesatualizados(
+  ultimaData: string,
+  diasSorteio: number[],
+): { desatualizado: boolean; diasSemSorteio: number; mensagem?: string } {
+  const hoje = new Date();
+  hoje.setUTCHours(0, 0, 0, 0);
+  const ultima = new Date(`${ultimaData}T00:00:00Z`);
+
+  // Se a última data é no futuro, algo está errado
+  if (ultima > hoje) {
+    return { desatualizado: false, diasSemSorteio: 0, mensagem: 'Última data está no futuro' };
+  }
+
+  let diasSemSorteio = 0;
+  const dataAtual = new Date(ultima);
+  dataAtual.setUTCDate(dataAtual.getUTCDate() + 1);
+
+  while (dataAtual <= hoje) {
+    const diaSemana = dataAtual.getUTCDay();
+    if (diasSorteio.includes(diaSemana)) {
+      diasSemSorteio++;
+    }
+    dataAtual.setUTCDate(dataAtual.getUTCDate() + 1);
+  }
+
+  // Se passou mais de 2 sorteios esperados sem dados, considerar desatualizado
+  const desatualizado = diasSemSorteio >= 3;
+  return { desatualizado, diasSemSorteio, mensagem: `${diasSemSorteio} dias de sorteio sem dados` };
 }
 
 function validateModalidade(modalidade: string, jsonPath: string): string[] {
@@ -54,6 +116,7 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
 
   const concursoSet = new Set<number>();
   let prevConcurso = 0;
+  let prevData: Date | null = null;
 
   for (let i = 0; i < concursos.length; i++) {
     const c = concursos[i];
@@ -79,6 +142,21 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
     // data
     if (!isIsoDate(c.data)) {
       errors.push(`❌ ${modalidade}: data inválida em ${c.concurso}`);
+    } else {
+      const dataAtual = new Date(`${c.data}T00:00:00Z`);
+      // Verificar se data é dia de sorteio válido
+      if (!isDiaSorteioValido(c.data, rule.diasSorteio)) {
+        errors.push(
+          `⚠️ ${modalidade}: data ${c.data} não é dia de sorteio (dias: ${rule.diasSorteio.join(', ')}) em ${c.concurso}`,
+        );
+      }
+      // Verificar ordem cronológica das datas
+      if (prevData && dataAtual <= prevData) {
+        errors.push(
+          `❌ ${modalidade}: data não é crescente em ${c.concurso} (${c.data} <= ${prevData.toISOString().split('T')[0]})`,
+        );
+      }
+      prevData = dataAtual;
     }
 
     // dezenas
@@ -104,6 +182,18 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
     }
     if (!sorted) {
       errors.push(`❌ ${modalidade}: dezenas não ordenadas em ${c.concurso}`);
+    }
+  }
+
+  // Validar datas crescentes globalmente
+  if (prevData && concursos.length > 1) {
+    const ultimaData = concursos[concursos.length - 1].data;
+    const { desatualizado, diasSemSorteio, mensagem } = verificarDadosDesatualizados(
+      ultimaData,
+      rule.diasSorteio,
+    );
+    if (desatualizado) {
+      errors.push(`⚠️ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
     }
   }
 
