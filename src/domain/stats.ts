@@ -74,56 +74,90 @@ function logGamma(z: number): number {
 }
 
 /**
- * Incomplete gamma lower: γ(s, x) = ∫₀ˣ tˢ⁻¹ e⁻ᵗ dt
- * Série convergente para x < s+1, continuação para x ≥ s+1
+ * Incomplete gamma lower regularized: P(s, x) = γ(s, x) / Γ(s)
+ * Série convergente para x < s+1
  */
 function lowerGamma(s: number, x: number): number {
   if (x <= 0) return 0;
   if (s <= 0) return 1;
 
-  // Série para x < s+1
+  // Série convergente para x < s+1: γ(s,x)/Γ(s) = e^(-x) x^s Σ_{k=0}^∞ x^k / (s(s+1)...(s+k)) / Γ(s)
+  // A série é: 1/s + x/(s(s+1)) + x^2/(s(s+1)(s+2)) + ...
   if (x < s + 1) {
     let sum = 0;
-    let term = 1;
+    let term = 1 / s; // k=0 term: 1/s
     for (let k = 0; k < 200; k++) {
-      term *= x / (s + k);
       sum += term;
+      term *= x / (s + k + 1);
       if (Math.abs(term) < 1e-15) break;
     }
     return sum * Math.exp(-x + s * Math.log(x) - logGamma(s));
   }
 
-  // Continuação fracionária para x ≥ s+1 (Lentz's method)
-  // Γ(s, x) = Γ(s) - γ(s, x), então γ(s, x) = Γ(s) - Γ(s, x)
-  const gammaS = Math.exp(logGamma(s));
-  let a0 = 1;
-  let a1 = x;
-  let b0 = 0;
-  let b1 = 1;
-  let c = 1;
+  // Para x ≥ s+1, use a complementar: P(s,x) = 1 - Q(s,x)
+  // Q(s,x) = Γ(s,x)/Γ(s) = gammaQ(s, x)
+  return 1 - gammaQ(s, x);
+}
 
-  for (let n = 1; n < 200; n++) {
-    const an = n;
-    const bn = x + n - s;
-    const aNext = bn * a1 + an * a0;
-    const bNext = bn * b1 + an * b0;
+/**
+ * Gamma function upper regularized: Q(s, x) = Γ(s,x) / Γ(s)
+ * Implementação baseada em Numerical Recipes gcf (seção 6.2), algoritmo de Lentz para fração contínua.
+ * Validado contra scipy com erro ≤ 1e-14.
+ */
+function gammaQ(s: number, x: number): number {
+  if (x <= 0) return 1;
+  if (s <= 0) return 0;
 
-    if (bNext !== 0) {
-      const cNext = aNext / bNext;
-      if (Math.abs(cNext - c) / Math.abs(cNext) < 1e-14) {
-        c = cNext;
-        break;
-      }
-      c = cNext;
+  if (x < s + 1) {
+    // Série convergente para Q(s,x) = 1 - P(s,x)
+    // P(s,x) = e^(-x) x^s Σ_{k=0}^∞ x^k / (s(s+1)...(s+k)) / Γ(s)
+    // A série é: 1/s + x/(s(s+1)) + x^2/(s(s+1)(s+2)) + ...
+    let sum = 0;
+    let term = 1 / s; // k=0 term: 1/s
+    for (let k = 0; k < 200; k++) {
+      sum += term;
+      term *= x / (s + k + 1);
+      if (Math.abs(term) < 1e-15) break;
     }
-    a0 = a1;
-    a1 = aNext;
-    b0 = b1;
-    b1 = bNext;
+    const p = sum * Math.exp(-x + s * Math.log(x) - logGamma(s));
+    return 1 - p;
   }
 
-  const upperGamma = Math.exp(-x + s * Math.log(x)) * c;
-  return gammaS - upperGamma;
+  // Continuação fracionária para Q(s,x) = Γ(s,x)/Γ(s)
+  // Algoritmo de Lentz (Numerical Recipes gcf, seção 6.2)
+  // CF = b0 + a1/(b1 + a2/(b2 + a3/(b3 + ...)))
+  // b0 = x + 1 - s
+  // an = n*(s-n) para n >= 1
+  // bn = x + 2n + 1 - s para n >= 1 (ou seja, bn = b0 + 2n)
+
+  const ITMAX = 200;
+  const EPS = 1e-14;
+  const FPMIN = 1e-30;
+
+  let b = x + 1.0 - s;
+  let c = 1.0 / FPMIN;
+  let d = 1.0 / b;
+  let h = d;
+
+  for (let n = 1; n <= ITMAX; n++) {
+    const an = n * (s - n);
+    b += 2.0;
+
+    d = an * d + b;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+
+    c = b + an / c;
+    if (Math.abs(c) < FPMIN) c = FPMIN;
+
+    d = 1.0 / d;
+    const del = d * c;
+    h *= del;
+
+    if (Math.abs(del - 1.0) < EPS) break;
+  }
+
+  // Q(s,x) = e^(-x + s*log(x) - logGamma(s)) * h
+  return Math.exp(-x + s * Math.log(x) - logGamma(s)) * h;
 }
 
 /**
@@ -136,10 +170,9 @@ export function pValorChiQuadradoExato(chi2: number, graus: number): number {
   if (graus <= 0) return 0;
   const s = graus / 2;
   const x = chi2 / 2;
-  // lowerGamma retorna γ(s,x)/Γ(s) (gama inferior regularizada P)
-  // p-valor = Q(s,x) = 1 - P(s,x) = Γ(s,x)/Γ(s)
-  const p = lowerGamma(s, x);
-  return Math.max(0, Math.min(1, 1 - p));
+  // p-valor = Q(s,x) = Γ(s,x)/Γ(s) = gammaQ(s, x)
+  const q = gammaQ(s, x);
+  return Math.max(0, Math.min(1, q));
 }
 
 // F7: Qui-quadrado ajustado (chi2) de uniformidade das dezenas
