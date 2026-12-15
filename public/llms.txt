@@ -14,7 +14,7 @@ sem cadastro, sem tracking, open source.
 - /dados — Base bruta de concursos (CSV, JSON), fonte: Caixa Loterias
 
 ## Dados & Transparência
-- Fonte: Caixa Econômica Federal (resultados oficiais)
+- Fonte: LotoAgora (derivado da CAIXA)
 - Atualização: automática via script público
 - Licença dados: domínio público | Código: MIT
 - Aviso: toda combinação válida tem mesma probabilidade; estratégias organizam, não aumentam odds
