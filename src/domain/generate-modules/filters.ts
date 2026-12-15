@@ -31,17 +31,8 @@ export function createFilterChecker(
     const res = verificaFiltros(dezenas, modalidade.universo, filtros);
     if (!res.passa) return false;
 
-    const numFaixas = Math.max(1, Math.ceil(modalidade.universo / 10));
-    const maxPorFaixa = Math.ceil(dezenas.length / numFaixas) + 1;
-    const contagemFaixa = new Map<number, number>();
-    const minUniv = modalidade.id === 'lotomania' ? 0 : 1;
-    for (const d of dezenas) {
-      const faixa = Math.floor((d - minUniv) / 10);
-      contagemFaixa.set(faixa, (contagemFaixa.get(faixa) ?? 0) + 1);
-    }
-    for (const c of contagemFaixa.values()) {
-      if (c > maxPorFaixa) return false;
-    }
+    // maxPorFaixa já verificado dentro de verificaFiltros (fonte única: filtrosEquilibrio)
+    // Fórmula: Math.ceil(k / numFaixas) + Math.ceil(Math.sqrt(k / numFaixas))
 
     // Filtros de padrões (gaps/entropia) aplicados no back quando filtros ativos
     if (filtrosAtivos && !patternFilter(dezenas, modalidade.universo, windowed)) return false;
