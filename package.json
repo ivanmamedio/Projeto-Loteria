@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "dev": "astro dev",
@@ -30,10 +30,12 @@
     "astro": "^4.0.0"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.0.0",
     "@biomejs/biome": "^1.0.0",
     "@playwright/test": "^1.0.0",
     "@types/node": "^20.0.0",
+    "@vite-pwa/astro": "^1.0.0",
     "@vitest/coverage-v8": "^1.0.0",
     "papaparse": "^5.0.0",
     "sharp": "^0.35.5",

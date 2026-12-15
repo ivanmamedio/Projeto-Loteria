@@ -55,8 +55,6 @@ export function encontrarJanelaOtima(concursos: number[][], modalidade: Modalida
       const freqTreino = frequenciaDezenas(historicoTreino);
       const totalSorteios = historicoTreino.length;
       const universo = modalidade.universo;
-      const k = modalidade.dezenasSorteadas;
-      const pUniforme = k / universo;
 
       // Suavização Beta (Jeffreys prior: α = 0.5)
       // p_hat = (freq + 0.5) / (T + 1)

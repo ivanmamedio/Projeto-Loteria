@@ -30,7 +30,6 @@ export function runCalibration(
     const freqTreino = frequenciaDezenas(historicoTreino);
     const totalSorteios = historicoTreino.length;
     const universo = modalidade.universo;
-    const k = modalidade.dezenasSorteadas;
 
     // Suavização Beta (Jeffreys prior: α = 0.5)
     const alpha = 0.5;
@@ -57,8 +56,8 @@ export function runCalibration(
   const pUniforme = modalidade.dezenasSorteadas / modalidade.universo;
 
   for (let i = 0; i < predicoes.length; i++) {
-    const p = predicoes[i];
-    const y = observacoes[i];
+    const p = predicoes[i]!;
+    const y = observacoes[i]!;
     brierScore += (p - y) ** 2;
     logLoss += y * Math.log(p) + (1 - y) * Math.log(1 - p);
     logLossUniforme += y * Math.log(pUniforme) + (1 - y) * Math.log(1 - pUniforme);

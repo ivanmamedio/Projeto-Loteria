@@ -353,7 +353,12 @@ export interface CalibrationResult {
   }>;
   brierScore: number;
   ece: number; // Expected Calibration Error
-  interpretacao: 'bem-calibrado' | 'mal-calibrado';
+  interpretacao:
+    | 'bem-calibrado'
+    | 'mal-calibrado'
+    | 'melhor-que-uniforme'
+    | 'pior-que-uniforme'
+    | 'nao-aplicavel';
 }
 
 /**

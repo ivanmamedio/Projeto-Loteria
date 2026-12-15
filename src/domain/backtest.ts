@@ -17,12 +17,7 @@
 import { generateGames, parseRequest } from './generate';
 import { mulberry32 } from './rng';
 import { modalidadePorId } from './rules';
-import {
-  distribuicaoAcertos,
-  mediaSomaTeorica,
-  pValorChiQuadradoExato,
-  varianciaAcertos,
-} from './stats';
+import { distribuicaoAcertos, pValorChiQuadradoExato } from './stats';
 import type { ModalidadeId } from './types';
 
 export interface BacktestResult {
@@ -81,7 +76,6 @@ export function backtestWalkForward(
   let nExecutados = 0;
 
   const inicio = Math.max(janela, N - nTestes);
-  const nExecutadosPlanejados = N - inicio;
 
   for (let t = inicio; t < N; t++) {
     const histAte = historico.slice(Math.max(0, t - janela), t);

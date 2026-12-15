@@ -526,7 +526,7 @@ function aprenderPesosBMA(ctx: PatternContext, fatores: number[][]): number[] {
       for (const sorteio of historicoTreino) {
         for (const d of sorteio) {
           const idx = universo === 100 ? d : d - 1;
-          if (idx >= 0 && idx < universo) freqTreino[idx]++;
+          if (idx >= 0 && idx < universo) freqTreino[idx]!++;
         }
       }
       const totalSorteios = historicoTreino.length;
@@ -540,7 +540,7 @@ function aprenderPesosBMA(ctx: PatternContext, fatores: number[][]): number[] {
         const idx = indiceDezena.get(dezena);
         if (idx === undefined) continue;
 
-        const freq = freqTreino[d];
+        const freq = freqTreino[d]!;
         const p = Math.max(1e-10, Math.min(1 - 1e-10, (freq + alpha) / (totalSorteios + 1)));
 
         // Peso do fator modula a probabilidade base
@@ -654,7 +654,11 @@ function gapsDeHistorico(historico: number[][]): number[] {
   for (const sorteio of historico) {
     const sorted = [...sorteio].sort((a, b) => a - b);
     for (let i = 1; i < sorted.length; i++) {
-      gaps.push(sorted[i] - sorted[i - 1]);
+      const atual = sorted[i];
+      const anterior = sorted[i - 1];
+      if (atual !== undefined && anterior !== undefined) {
+        gaps.push(atual - anterior);
+      }
     }
   }
   return gaps;
@@ -667,7 +671,11 @@ function gapsDeDezenas(dezenas: number[]): number[] {
   const sorted = [...dezenas].sort((a, b) => a - b);
   const gaps: number[] = [];
   for (let i = 1; i < sorted.length; i++) {
-    gaps.push(sorted[i] - sorted[i - 1]);
+    const atual = sorted[i];
+    const anterior = sorted[i - 1];
+    if (atual !== undefined && anterior !== undefined) {
+      gaps.push(atual - anterior);
+    }
   }
   return gaps;
 }
