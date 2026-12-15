@@ -1,0 +1,34 @@
+* text=auto eol=lf
+
+# Arquivos de texto que devem sempre ter LF
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.astro text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+
+# Scripts shell
+*.sh text eol=lf
+
+# PowerShell scripts
+*.ps1 text eol=crlf
+
+# Binários - não modificar line endings
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary

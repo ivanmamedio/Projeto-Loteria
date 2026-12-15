@@ -17,6 +17,11 @@ on:
 permissions:
   contents: write  # Necessário para commit e push
   issues: write    # Necessário para criar issue em caso de falha
+  actions: write   # Necessário para disparar workflow deploy
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
 
 jobs:
   update-data:
@@ -40,6 +45,25 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Garantir labels para issues
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const labels = ['data-update-failure', 'data-validation-failure', 'automated'];
+            for (const label of labels) {
+              try {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: label,
+                  color: label === 'automated' ? '0e8a16' : 'd73a4a',
+                  description: label === 'automated' ? 'Tarefa automatizada' : 'Falha em processo automatizado'
+                });
+              } catch (e) {
+                // Label já existe, ignorar
+              }
+            }
+
       - name: Baixar CSVs atualizados
         id: download
         run: |
@@ -55,13 +79,13 @@ jobs:
         if: steps.download.outputs.success == 'true'
         run: |
           echo "🔍 Verificando mudanças nos arquivos CSV..."
-          if git diff --quiet data/raw/; then
-            echo "changed=false" >> $GITHUB_OUTPUT
-            echo "Nenhuma mudança detectada nos CSVs."
-          else
+          if git status --porcelain data/raw/ | grep -q '^'; then
             echo "changed=true" >> $GITHUB_OUTPUT
             echo "Mudanças detectadas nos CSVs:"
-            git diff --stat data/raw/
+            git status --porcelain data/raw/
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "Nenhuma mudança detectada nos CSVs."
           fi
 
       - name: Processar ETL (CSV → JSON)
@@ -90,13 +114,13 @@ jobs:
         if: steps.check-changes.outputs.changed == 'true' || github.event.inputs.force == 'true'
         run: |
           echo "🔍 Verificando mudanças nos arquivos JSON..."
-          if git diff --quiet public/data/; then
-            echo "changed=false" >> $GITHUB_OUTPUT
-            echo "Nenhuma mudança nos JSONs (dados já atualizados)."
-          else
+          if git status --porcelain public/data/ | grep -q '^'; then
             echo "changed=true" >> $GITHUB_OUTPUT
             echo "Mudanças detectadas nos JSONs:"
-            git diff --stat public/data/
+            git status --porcelain public/data/
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "Nenhuma mudança nos JSONs (dados já atualizados)."
           fi
 
       - name: Commit e push das atualizações

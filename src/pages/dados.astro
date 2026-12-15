@@ -17,6 +17,8 @@ interface DadosModalidade {
   concursos: Concurso[];
   source: string;
   updatedAt: string;
+  ultimoConcurso?: number;
+  ultimaData?: string;
 }
 
 async function carregarDados() {
@@ -138,6 +140,11 @@ const siteUrl = 'https://ivanmamedio.github.io/Projeto-Loteria/';
             <p>
               {total.toLocaleString('pt-BR')} concursos · de {inicio} a {formatarDataBR(ultima)}
             </p>
+            {d.ultimoConcurso && d.ultimaData && (
+              <p class="text-sm" style="color: var(--color-primary); font-weight: 500;">
+                Último concurso: {d.ultimoConcurso.toLocaleString('pt-BR')} · {formatarDataBR(d.ultimaData)}
+              </p>
+            )}
             <p class="text-sm text-muted">Atualizado em {formatarDataBR(d.updatedAt.split('T')[0])}</p>
           </div>
         );

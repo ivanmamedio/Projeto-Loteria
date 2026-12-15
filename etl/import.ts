@@ -22,6 +22,8 @@ interface DadosModalidade {
   concursos: Concurso[];
   source: string;
   updatedAt: string;
+  ultimoConcurso: number;
+  ultimaData: string;
 }
 
 function readCsv(filePath: string): string {
@@ -137,11 +139,14 @@ function importModalidade(modalidade: ModalidadeId) {
   // Ordenar por concurso
   concursos.sort((a, b) => a.concurso - b.concurso);
 
+  const ultimo = concursos[concursos.length - 1];
   const json: DadosModalidade = {
     modalidade,
     concursos,
     source: 'LotoAgora (derivado da CAIXA)',
     updatedAt: new Date().toISOString(),
+    ultimoConcurso: ultimo?.concurso ?? 0,
+    ultimaData: ultimo?.data ?? '',
   };
 
   // Garantir diretório

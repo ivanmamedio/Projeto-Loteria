@@ -8,6 +8,7 @@ import { getClientBaseUrl } from '../utils/base-url';
 export interface HeroStats {
   concursos: number;
   atualizado: string;
+  ultimosConcurso: Record<string, { numero: number; data: string }>;
 }
 
 /**
@@ -28,7 +29,8 @@ export async function carregarStatsHero(): Promise<HeroStats> {
   const modalidades = ['mega-sena', 'lotofacil', 'quina', 'lotomania'] as const;
 
   let totalConcursos = 0;
-  let datasAtualizacao: Date[] = [];
+  const datasAtualizacao: Date[] = [];
+  const ultimosConcurso: Record<string, { numero: number; data: string }> = {};
 
   for (const mod of modalidades) {
     try {
@@ -41,6 +43,13 @@ export async function carregarStatsHero(): Promise<HeroStats> {
       if (data?.updatedAt) {
         datasAtualizacao.push(new Date(data.updatedAt));
       }
+      // Capturar último concurso e data de cada modalidade
+      if (data?.ultimoConcurso && data?.ultimaData) {
+        ultimosConcurso[mod] = {
+          numero: data.ultimoConcurso,
+          data: data.ultimaData,
+        };
+      }
     } catch {
       // Silencioso: se falhar, usa fallback
     }
@@ -49,11 +58,11 @@ export async function carregarStatsHero(): Promise<HeroStats> {
   // Data mais recente entre todas as modalidades
   let atualizado = '—';
   if (datasAtualizacao.length > 0) {
-    const maisRecente = new Date(Math.max(...datasAtualizacao.map(d => d.getTime())));
+    const maisRecente = new Date(Math.max(...datasAtualizacao.map((d) => d.getTime())));
     atualizado = formatarDataBR(maisRecente.toISOString().split('T')[0]);
   }
 
-  return { concursos: totalConcursos, atualizado };
+  return { concursos: totalConcursos, atualizado, ultimosConcurso };
 }
 
 /**
@@ -73,9 +82,10 @@ export async function atualizarHeroStats(): Promise<void> {
       statConcursos.textContent = stats.concursos.toLocaleString('pt-BR');
     }
     if (statAtualizado) {
-      statAtualizado.textContent = stats.atualizado === '—'
-        ? 'Atualizado após cada sorteio'
-        : `Atualizado em ${stats.atualizado}`;
+      statAtualizado.textContent =
+        stats.atualizado === '—'
+          ? 'Atualizado após cada sorteio'
+          : `Atualizado em ${stats.atualizado}`;
     }
   } catch {
     // Fallback silencioso: mantém textos originais
