@@ -1,8 +1,9 @@
 /**
  * Parse e validação da request de geração.
+ * Usa guards.ts como fonte única de validação (evita duplicação/divergência).
  */
 
-import { maxUniverso, minUniverso, modalidadePorId } from '../rules';
+import { sanitizarDezenas, validarDezenasUniverso, validarParametrosGeracao } from '../guards';
 import type { GameRequest, ModalidadeId } from '../types';
 
 export function parseRequest(input: unknown): GameRequest {
@@ -16,60 +17,35 @@ export function parseRequest(input: unknown): GameRequest {
     throw new Error('Falta o campo `modalidade`.');
   }
   const modalidadeId = obj.modalidade as ModalidadeId;
-  const modalidade = modalidadePorId(modalidadeId);
 
   if (!Array.isArray(obj.dezenasMarcadas)) {
     throw new Error('Falta o campo `dezenasMarcadas`.');
   }
 
-  const dezenasRaw = obj.dezenasMarcadas as unknown[];
-  const dezenas = dezenasRaw
-    .map((x) => {
-      if (typeof x !== 'number' && typeof x !== 'string') {
-        throw new Error('Cada dezena deve ser número ou string.');
-      }
-      const n = Number(x);
-      const min = minUniverso(modalidade.id);
-      const max = maxUniverso(modalidade.id);
-      if (!Number.isInteger(n) || n < min || n > max) {
-        throw new Error(
-          `Dezena ${n} inválida para ${modalidade.nome} (faixa válida: ${min}-${max}).`,
-        );
-      }
-      return n;
-    })
-    .filter((v, i, arr) => arr.indexOf(v) === i);
+  // Sanitizar e validar dezenas via guards (fonte única)
+  const dezenas = sanitizarDezenas(obj.dezenasMarcadas);
+  const validacaoDezenas = validarDezenasUniverso(modalidadeId, dezenas);
+  if (!validacaoDezenas.valido) {
+    throw new Error(validacaoDezenas.erro);
+  }
 
   if (dezenas.length === 0) {
     throw new Error('Nenhuma dezena válida fornecida.');
   }
 
-  if (dezenas.length < modalidade.minDezenas) {
-    throw new Error(`Pelo menos ${modalidade.minDezenas} dezenas são necessárias.`);
+  // Validar parâmetros de geração via guards (fonte única)
+  const quantidade = obj.quantidade !== undefined ? Number(obj.quantidade) : undefined;
+  const tamanhoAposta = obj.tamanhoAposta !== undefined ? Number(obj.tamanhoAposta) : undefined;
+  const validacaoParams = validarParametrosGeracao(
+    modalidadeId,
+    dezenas,
+    tamanhoAposta,
+    quantidade,
+  );
+  if (!validacaoParams.valido) {
+    throw new Error(validacaoParams.erro);
   }
 
-  // Validações opcionais
-  let quantidade: number | undefined;
-  if (obj.quantidade !== undefined) {
-    const q = obj.quantidade;
-    if (typeof q !== 'number' || !Number.isInteger(q) || q < 1 || q > 10) {
-      throw new Error('Quantidade inválida (1 a 10).');
-    }
-    quantidade = q;
-  }
-  let tamanhoAposta: number | undefined;
-  if (obj.tamanhoAposta !== undefined) {
-    const t = obj.tamanhoAposta;
-    if (
-      typeof t !== 'number' ||
-      !Number.isInteger(t) ||
-      t < modalidade.minDezenas ||
-      t > modalidade.maxDezenas
-    ) {
-      throw new Error('Tamanho de aposta inválido.');
-    }
-    tamanhoAposta = t;
-  }
   let opcoes: Record<string, unknown> | undefined;
   if (obj.opcoes !== undefined) {
     if (typeof obj.opcoes !== 'object' || obj.opcoes === null) {

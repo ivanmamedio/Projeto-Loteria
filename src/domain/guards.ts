@@ -85,21 +85,18 @@ export function validarParametrosGeracao(
 ): ValidacaoResultado {
   const regras = modalidadePorId(modalidade);
 
+  // dezenasMarcadas é o pool de números para escolher (pode ser todo o universo)
+  // validarDezenasUniverso já valida faixa e duplicatas
+  const validacaoDezenas = validarDezenasUniverso(modalidade, dezenasMarcadas);
+  if (!validacaoDezenas.valido) return validacaoDezenas;
+
+  // Pelo menos minDezenas para poder gerar pelo menos um jogo
   if (dezenasMarcadas.length < regras.minDezenas) {
     return {
       valido: false,
       erro: `Mínimo ${regras.minDezenas} dezenas necessárias para ${regras.nome}`,
     };
   }
-  if (dezenasMarcadas.length > regras.maxDezenas) {
-    return {
-      valido: false,
-      erro: `Máximo ${regras.maxDezenas} dezenas permitidas para ${regras.nome}`,
-    };
-  }
-
-  const validacaoDezenas = validarDezenasUniverso(modalidade, dezenasMarcadas);
-  if (!validacaoDezenas.valido) return validacaoDezenas;
 
   if (tamanhoAposta !== undefined) {
     if (
@@ -139,20 +136,26 @@ export function sanitizarDezenas(dezenas: unknown[]): number[] {
 }
 
 /** Verifica se um jogo passa nos filtros básicos de sanidade */
-export function validarJogoGerado(dezenas: number[], modalidade: ModalidadeId): boolean {
+export function validarJogoGerado(dezenas: readonly number[], modalidade: ModalidadeId): boolean {
   const regras = modalidadePorId(modalidade);
   const min = regras.id === 'lotomania' ? 0 : 1;
   const max = maxUniverso(modalidade);
 
-  if (dezenas.length !== regras.dezenasSorteadas && dezenas.length < regras.minDezenas)
-    return false;
-  if (dezenas.length > regras.maxDezenas) return false;
+  // CORREÇÃO: condição anterior aceitava length === dezenasSorteadas (20 na Lotomania) mas minDezenas=50
+  if (dezenas.length < regras.minDezenas || dezenas.length > regras.maxDezenas) return false;
 
   const unicos = new Set(dezenas);
   if (unicos.size !== dezenas.length) return false;
 
   for (const d of dezenas) {
     if (d < min || d > max) return false;
+  }
+
+  // Verificar se está ordenado
+  for (let i = 1; i < dezenas.length; i++) {
+    const atual = dezenas[i];
+    const anterior = dezenas[i - 1];
+    if (atual !== undefined && anterior !== undefined && atual <= anterior) return false;
   }
 
   return true;

@@ -6,6 +6,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { validarHistorico } from '../src/domain/guards';
 
 const MODALIDADES = ['mega-sena', 'lotofacil', 'quina', 'lotomania'] as const;
 type ModalidadeId = (typeof MODALIDADES)[number];
@@ -138,6 +139,15 @@ function importModalidade(modalidade: ModalidadeId) {
 
   // Ordenar por concurso
   concursos.sort((a, b) => a.concurso - b.concurso);
+
+  // Validar histórico antes de salvar (guards.ts)
+  const validacaoHistorico = validarHistorico(
+    concursos.map((c) => c.dezenas),
+    modalidade as ModalidadeId,
+  );
+  if (!validacaoHistorico.valido) {
+    throw new Error(`Histórico inválido para ${modalidade}: ${validacaoHistorico.erro}`);
+  }
 
   const ultimo = concursos[concursos.length - 1];
   const json: DadosModalidade = {

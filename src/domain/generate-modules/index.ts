@@ -4,6 +4,7 @@
  */
 
 import { getCacheStats } from '../combinatorics';
+import { validarJogoGerado } from '../guards';
 import { type IRandom, mulberry32, newSeed } from '../rng';
 import { maxUniverso, minUniverso, modalidadePorId } from '../rules';
 import { ultimosN } from '../stats';
@@ -374,6 +375,15 @@ export function generateGames(
 
   if (games.length < q) {
     throw new Error('Não foi possível gerar jogos distintos.');
+  }
+
+  // Validar cada jogo gerado (assert final via guards)
+  for (const jogo of games) {
+    if (!validarJogoGerado(jogo.dezenas, request.modalidade)) {
+      throw new Error(
+        `Jogo gerado inválido: ${jogo.dezenas.join(', ')} para ${request.modalidade}`,
+      );
+    }
   }
 
   // Progress final

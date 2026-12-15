@@ -90,15 +90,15 @@ describe('guards', () => {
       expect(result.erro).toContain('Mínimo');
     });
 
-    it('fails for too many dezenas', () => {
+    it('passes for many marked dezenas (pool can be whole universe)', () => {
+      // Pool can be up to universe size (60 for Mega-Sena), not limited by maxDezenas (bet size)
       const result = validarParametrosGeracao(
         'mega-sena',
-        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+        Array.from({ length: 60 }, (_, i) => i + 1), // all 60 numbers
         6,
         3,
       );
-      expect(result.valido).toBe(false);
-      expect(result.erro).toContain('Máximo');
+      expect(result.valido).toBe(true);
     });
 
     it('fails for invalid bet size', () => {
