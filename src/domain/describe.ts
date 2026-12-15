@@ -46,7 +46,8 @@ export function descreverJogo(
 
   // Calcular probabilidade exata (hipergeométrica) para o prêmio máximo
   // P(X = dezenasSorteadas) = C(dezenasSorteadas, dezenasSorteadas) * C(universo - dezenasSorteadas, aposta - dezenasSorteadas) / C(universo, aposta)
-  const aposta = tamanhoAposta ?? jogo.dezenas.length ?? modalidade.dezenasSorteadas;
+  // Usar tamanhoAposta se fornecido, senão minDezenas da modalidade (tamanho padrão da aposta)
+  const aposta = tamanhoAposta ?? modalidade.minDezenas;
   const denominador = oneIn(
     modalidade.universo,
     aposta,
