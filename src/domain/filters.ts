@@ -1,8 +1,11 @@
 /**
  * F11 — Filtros de equilíbrio de combinações.
+ * Usa quantis calibrados via Monte Carlo (filters-calibrated.ts) quando disponíveis,
+ * caso contrário usa aproximação analítica (corrigida para variância de soma²).
  */
 
 import { combCached } from './combinatorics';
+import { obterFiltrosCalibrados } from './filters-calibrated';
 
 export interface FiltroResultado {
   dezenas: number[];
@@ -70,6 +73,46 @@ export function filtrosEquilibrio(N: number, k: number, limiar = 0.1) {
   const K = evensCount(N);
   const n = k;
 
+  // Tentar usar valores calibrados via Monte Carlo (mais precisos)
+  const modalidadeId =
+    N === 60
+      ? 'mega-sena'
+      : N === 25
+        ? 'lotofacil'
+        : N === 80
+          ? 'quina'
+          : N === 100
+            ? 'lotomania'
+            : null;
+  const calibrados = modalidadeId ? obterFiltrosCalibrados(modalidadeId) : null;
+
+  if (calibrados) {
+    // Usar quantis calibrados (cobertura ~80% bilateral)
+    // Converter para o formato esperado (limiar = 0.1 -> 80% central = 10% cada cauda)
+    const paresMin = calibrados.pares.min;
+    const paresMax = calibrados.pares.max;
+    const imparesMin = calibrados.impares.min;
+    const imparesMax = calibrados.impares.max;
+    const somaMin = calibrados.soma.min;
+    const somaMax = calibrados.soma.max;
+    const somaQuadradosMin = calibrados.somaQuadrados.min;
+    const somaQuadradosMax = calibrados.somaQuadrados.max;
+    const maxPorFaixa = calibrados.maxPorFaixa;
+
+    return {
+      somaMin,
+      somaMax,
+      somaQuadradosMin,
+      somaQuadradosMax,
+      paresMin,
+      paresMax,
+      imparesMin,
+      imparesMax,
+      maxPorFaixa,
+    };
+  }
+
+  // Fallback: aproximação analítica (corrigida para variância de soma²)
   // Encontrar paresMin: menor h tal que P(X <= h) > limiar
   let paresMin = 0;
   for (let h = 0; h <= n; h++) {
@@ -102,13 +145,13 @@ export function filtrosEquilibrio(N: number, k: number, limiar = 0.1) {
   const somaMin = Math.floor(mediaTeorica - z * sigma);
   const somaMax = Math.ceil(mediaTeorica + z * sigma);
 
-  // Soma dos quadrados: intervalo baseado nos momentos teóricos (não extremos absolutos)
-  // E[X²] = (N² - 1)/12 + ((N+1)/2)² para 1..N, ajustado para 0..99
+  // Soma dos quadrados: variância corrigida para uniforme
+  // Var(X²) = 4N⁴/45 (não 2σ⁴)
   const mediaDezena = (min + max) / 2;
   const varianciaDezena = (N * N - 1) / 12;
   const mediaSomaQuadrados = k * (varianciaDezena + mediaDezena * mediaDezena);
-  // Variância da soma dos quadrados ≈ k * Var(X²) ≈ k * 2 * σ⁴ (aprox para distribuição uniforme)
-  const varianciaSomaQuadrados = k * 2 * varianciaDezena * varianciaDezena;
+  // Correção: Var(X²) ≈ 4N⁴/45 para uniforme em [0, N] (aprox 6x maior que 2σ⁴)
+  const varianciaSomaQuadrados = k * ((4 * N ** 4) / 45);
   const sigmaSomaQuadrados = Math.sqrt(varianciaSomaQuadrados);
   const somaQuadradosMin = Math.floor(mediaSomaQuadrados - z * sigmaSomaQuadrados);
   const somaQuadradosMax = Math.ceil(mediaSomaQuadrados + z * sigmaSomaQuadrados);
