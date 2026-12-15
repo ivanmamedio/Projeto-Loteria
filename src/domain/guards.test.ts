@@ -37,6 +37,29 @@ describe('guards', () => {
       const result = validarDezenasUniverso('lotomania', [0, 1, 2, 99]);
       expect(result.valido).toBe(true);
     });
+
+    it('fails for Lotomania dezena 100 (acima do máximo 99)', () => {
+      const result = validarDezenasUniverso('lotomania', [100]);
+      expect(result.valido).toBe(false);
+      expect(result.erro).toContain('fora do universo');
+    });
+
+    it('fails for Lotomania dezena -1 (abaixo do mínimo 0)', () => {
+      const result = validarDezenasUniverso('lotomania', [-1]);
+      expect(result.valido).toBe(false);
+      expect(result.erro).toContain('fora do universo');
+    });
+
+    it('fails for Lotomania dezena 100 em array misto', () => {
+      const result = validarDezenasUniverso('lotomania', [0, 50, 100]);
+      expect(result.valido).toBe(false);
+      expect(result.erro).toContain('fora do universo');
+    });
+
+    it('passes for Lotomania boundary válidos 0 e 99', () => {
+      const result = validarDezenasUniverso('lotomania', [0, 50, 99]);
+      expect(result.valido).toBe(true);
+    });
   });
 
   describe('validarHistorico', () => {
