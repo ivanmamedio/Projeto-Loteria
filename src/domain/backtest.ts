@@ -9,7 +9,7 @@
 import { generateGames, parseRequest } from './generate';
 import { mulberry32 } from './rng';
 import { modalidadePorId } from './rules';
-import { distribuicaoAcertos } from './stats';
+import { distribuicaoAcertos, pValorChiQuadradoExato } from './stats';
 import type { ModalidadeId } from './types';
 
 export interface BacktestResult {
@@ -114,7 +114,7 @@ export function backtestWalkForward(
   }
   graus = Math.max(1, graus - 1);
 
-  const pValor = pValorQuiQuadrado(chi2, graus);
+  const pValor = pValorChiQuadradoExato(chi2, graus);
 
   return {
     modalidade: modalidadeId,
@@ -130,34 +130,4 @@ export function backtestWalkForward(
     janela,
     taxaAceitacaoMedia: taxaAceitacaoCont > 0 ? taxaAceitacaoSoma / taxaAceitacaoCont : 0,
   };
-}
-
-/**
- * p-valor aproximado para qui-quadrado (Wilson-Hilferty).
- */
-function pValorQuiQuadrado(chi2: number, graus: number): number {
-  if (chi2 <= 0) return 1;
-  if (graus <= 0) return 0;
-  const h =
-    1 -
-    2 / (9 * graus) +
-    Math.sqrt(2 / (9 * graus)) * (chi2 / graus) ** (1 / 3) -
-    Math.sqrt(2 / (9 * graus));
-  const phi = (z: number) => 0.5 * (1 + mathErf(z / Math.sqrt(2)));
-  return 1 - phi(h);
-}
-
-/**
- * Função de erro (erf) por série de Taylor.
- */
-function mathErf(x: number): number {
-  const sign = x < 0 ? -1 : 1;
-  const ax = Math.abs(x);
-  let sum = 0;
-  let term = ax;
-  for (let n = 0; n < 20; n++) {
-    sum += term;
-    term *= (-(ax * ax) * (2 * n + 1)) / ((n + 1) * (2 * n + 3));
-  }
-  return sign * (2 / Math.sqrt(Math.PI)) * sum;
 }
