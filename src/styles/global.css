@@ -7,6 +7,17 @@
 /* Import design tokens first */
 @import './tokens.css';
 
+/* Fonts locais via @fontsource (sem requests para Google Fonts) */
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
+@import '@fontsource/space-mono/400.css';
+@import '@fontsource/space-mono/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
 /* --------------------------------------------------------------------------
    Aliases para compatibilidade com código existente
    Mapeia tokens AGR-style para nomes legados usados nas páginas
