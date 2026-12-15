@@ -378,6 +378,7 @@ export interface SensitivityResult {
   metricas: Array<{
     valor: number;
     mediaAcertos: number;
+    mediaAcertosTeorica: number;
     taxaAceitacao: number;
     jogosGerados: number;
   }>;

@@ -59,7 +59,8 @@ export async function carregarStatsHero(): Promise<HeroStats> {
   let atualizado = '—';
   if (datasAtualizacao.length > 0) {
     const maisRecente = new Date(Math.max(...datasAtualizacao.map((d) => d.getTime())));
-    atualizado = formatarDataBR(maisRecente.toISOString().split('T')[0]);
+    const isoDate = maisRecente.toISOString().split('T')[0] ?? '';
+    atualizado = formatarDataBR(isoDate);
   }
 
   return { concursos: totalConcursos, atualizado, ultimosConcurso };

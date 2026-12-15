@@ -49,17 +49,6 @@ function isDiaSorteioValido(data: string, diasSorteio: number[]): boolean {
 }
 
 /**
- * Calcula dias desde a última data de sorteio até hoje
- */
-function diasDesdeUltimoSorteio(ultimaData: string): number {
-  const hoje = new Date();
-  hoje.setUTCHours(0, 0, 0, 0);
-  const ultima = new Date(`${ultimaData}T00:00:00Z`);
-  const diffMs = hoje.getTime() - ultima.getTime();
-  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
-}
-
-/**
  * Verifica se os dados estão desatualizados (mais de 7 dias sem sorteio em dias úteis)
  */
 function verificarDadosDesatualizados(
@@ -187,11 +176,10 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
 
   // Validar datas crescentes globalmente
   if (prevData && concursos.length > 1) {
-    const ultimaData = concursos[concursos.length - 1].data;
-    const { desatualizado, diasSemSorteio, mensagem } = verificarDadosDesatualizados(
-      ultimaData,
-      rule.diasSorteio,
-    );
+    const ultimaConcurso = concursos[concursos.length - 1];
+    if (!ultimaConcurso) return errors;
+    const ultimaData = ultimaConcurso.data;
+    const { desatualizado, mensagem } = verificarDadosDesatualizados(ultimaData, rule.diasSorteio);
     if (desatualizado) {
       errors.push(`⚠️ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
     }

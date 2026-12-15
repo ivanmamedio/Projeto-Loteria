@@ -49,8 +49,10 @@ export function sampleNoReplace(
   for (let i = 0; i < k; i++) {
     const j = i + Math.floor(safeRng(rng) * (n - i));
     // Troca: o item sorteado vai para posição i
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-    resultados.push(indices[i]);
+    const tmp = indices[i]!;
+    indices[i] = indices[j]!;
+    indices[j] = tmp;
+    resultados.push(indices[i]!);
   }
 
   return resultados;

@@ -74,32 +74,6 @@ function logGamma(z: number): number {
 }
 
 /**
- * Incomplete gamma lower regularized: P(s, x) = γ(s, x) / Γ(s)
- * Série convergente para x < s+1
- */
-function lowerGamma(s: number, x: number): number {
-  if (x <= 0) return 0;
-  if (s <= 0) return 1;
-
-  // Série convergente para x < s+1: γ(s,x)/Γ(s) = e^(-x) x^s Σ_{k=0}^∞ x^k / (s(s+1)...(s+k)) / Γ(s)
-  // A série é: 1/s + x/(s(s+1)) + x^2/(s(s+1)(s+2)) + ...
-  if (x < s + 1) {
-    let sum = 0;
-    let term = 1 / s; // k=0 term: 1/s
-    for (let k = 0; k < 200; k++) {
-      sum += term;
-      term *= x / (s + k + 1);
-      if (Math.abs(term) < 1e-15) break;
-    }
-    return sum * Math.exp(-x + s * Math.log(x) - logGamma(s));
-  }
-
-  // Para x ≥ s+1, use a complementar: P(s,x) = 1 - Q(s,x)
-  // Q(s,x) = Γ(s,x)/Γ(s) = gammaQ(s, x)
-  return 1 - gammaQ(s, x);
-}
-
-/**
  * Gamma function upper regularized: Q(s, x) = Γ(s,x) / Γ(s)
  * Implementação baseada em Numerical Recipes gcf (seção 6.2), algoritmo de Lentz para fração contínua.
  * Validado contra scipy com erro ≤ 1e-14.

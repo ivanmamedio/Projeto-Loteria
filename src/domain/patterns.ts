@@ -492,7 +492,8 @@ function aprenderPesosBMA(ctx: PatternContext, fatores: number[][]): number[] {
   // Índice de dezenas para lookup O(1) (evita indexOf O(n) dentro de loops)
   const indiceDezena = new Map<number, number>();
   for (let i = 0; i < dezenasValidas.length; i++) {
-    indiceDezena.set(dezenasValidas[i], i);
+    const dezena = dezenasValidas[i];
+    if (dezena !== undefined) indiceDezena.set(dezena, i);
   }
 
   // Rolling window: para cada concurso de teste, avaliar cada fator

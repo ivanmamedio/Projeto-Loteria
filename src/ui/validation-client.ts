@@ -3,7 +3,6 @@
  * Carrega dados via fetch e roda os testes no navegador.
  */
 
-import { mulberry32 } from '../domain/rng';
 import { gerarRelatorioValidacao } from '../domain/validation';
 import { buildUrl } from '../utils/base-url';
 
