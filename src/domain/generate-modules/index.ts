@@ -151,6 +151,7 @@ export function generateGames(
   const janelaAdaptativa = flag('janelaAdaptativa') || flag('adaptiveWindow');
   const usarBMA = flag('bma') || flag('bayesianModelAveraging') || flag('useBMA');
   const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
+  const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
 
   const janelaReq = (() => {
     const v = opt(opcoes, 'janela', 'window', 'N', 'janelaConcursos');
@@ -187,6 +188,7 @@ export function generateGames(
     beta,
     evitaCal,
     usarBMA,
+    usarPadroes,
   );
 
   const filtrosAtivos = usarE3;

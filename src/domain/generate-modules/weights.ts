@@ -1,5 +1,9 @@
 /**
- * Cálculo de pesos para as dezenas (E1, E2, patterns).
+ * Cálculo de pesos para as dezenas (E1, E2, patterns opt-in).
+ *
+ * patternWeights (Fibonacci, co-ocorrência, energia, Markov, quantum walk, etc.)
+ * NÃO é aplicado automaticamente em E1/E2. Deve ser ativado explicitamente via
+ * flag 'padroes'/'patterns'/'patternWeights'/'p' nas opções.
  */
 
 import { patternWeights } from '../patterns';
@@ -24,6 +28,7 @@ export function calculateWeights(
   beta: number,
   _evitaCal: boolean,
   usarBMA: boolean,
+  usarPadroes = false,
 ): WeightCalculationResult {
   const freqRec = windowed.length > 0 ? frequenciaDezenas(windowed) : {};
   const atrasoDe = (d: number) => (windowed.length > 0 ? atrasoAcumulado(windowed, d) : 0);
@@ -88,8 +93,9 @@ export function calculateWeights(
     weights = dezenasValidas.map(() => 1);
   }
 
-  // Análise de padrões (aplicada quando há histórico e não é E0)
-  if (windowed.length > 0 && !usarE0) {
+  // Análise de padrões (aplicada APENAS quando flag 'padroes'/'patterns' é explicitamente true)
+  // NÃO é aplicado automaticamente em E1/E2 — apenas quando usuário opta por isso
+  if (usarPadroes && windowed.length > 0 && !usarE0) {
     const fibIntensidade = opcoes?.fibonacciIntensidade
       ? typeof opcoes.fibonacciIntensidade === 'number'
         ? opcoes.fibonacciIntensidade
