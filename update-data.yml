@@ -1,0 +1,166 @@
+name: Atualizar Dados das Loterias
+
+on:
+  schedule:
+    # 22h BRT (01h UTC) todas as noites: cobre qualquer dia de sorteio, inclusive domingo.
+    - cron: '0 1 * * *'
+    # Segunda tentativa às 03h BRT (06h UTC), caso a fonte demore a publicar.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Forçar importação e publicação mesmo sem mudança nos CSVs'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write   # commit e push dos dados
+  issues: write     # abrir issue em caso de falha
+  actions: write    # disparar o workflow de deploy
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+env:
+  FORCE: ${{ github.event.inputs.force == 'true' }}
+
+jobs:
+  update-data:
+    name: Baixar, validar e publicar dados
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Baixar CSVs atualizados
+        id: download
+        run: |
+          if npm run data:download; then
+            echo "success=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "success=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verificar mudanças nos CSVs
+        id: csv
+        if: steps.download.outputs.success == 'true'
+        run: |
+          # git status --porcelain também enxerga arquivos novos (não rastreados)
+          if [ -n "$(git status --porcelain data/raw/)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --short data/raw/
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhuma mudança nos CSVs."
+          fi
+
+      - name: Processar ETL (CSV → JSON)
+        id: import
+        if: steps.csv.outputs.changed == 'true' || env.FORCE == 'true'
+        run: npm run data:import
+
+      - name: Validar dados JSON
+        id: validate
+        if: steps.import.outcome == 'success'
+        run: npm run data:check
+
+      - name: Verificar mudanças nos JSONs
+        id: json
+        if: steps.validate.outcome == 'success'
+        run: |
+          if [ -n "$(git status --porcelain public/data/ data/raw/)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --short public/data/ data/raw/
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Dados já estavam atualizados."
+          fi
+
+      - name: Commit, push e disparo do deploy
+        id: publish
+        if: steps.json.outputs.changed == 'true'
+        env:
+          TRIGGER: ${{ github.event_name == 'schedule' && 'agendamento diário' || 'execução manual' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/raw/ public/data/
+
+          TOTAL=$(jq -s 'map(.concursos | length) | add' public/data/*.json)
+          git commit -m "chore(data): atualização automática dos dados das loterias" \
+                     -m "Total de concursos: ${TOTAL}" \
+                     -m "Fonte: LotoAgora (derivado da CAIXA)" \
+                     -m "Trigger: ${TRIGGER}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          # Pushes feitos com GITHUB_TOKEN NÃO disparam outros workflows,
+          # então o deploy precisa ser chamado explicitamente.
+          gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
+
+      - name: Resumo
+        if: always()
+        run: |
+          {
+            echo "## Dados das loterias"
+            echo ""
+            echo "| Modalidade | Concursos | Último concurso |"
+            echo "|---|---|---|"
+            for mod in mega-sena lotofacil quina lotomania; do
+              f="public/data/${mod}.json"
+              [ -f "$f" ] || continue
+              total=$(jq '.concursos | length' "$f")
+              last=$(jq -r '.concursos[-1] | "\(.concurso) (\(.data))"' "$f")
+              echo "| ${mod} | ${total} | ${last} |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Alerta de dados desatualizados
+        if: always()
+        run: |
+          # Falha o job (e notifica por e-mail) se a Mega-Sena estiver sem concurso novo há mais de 10 dias.
+          LAST=$(jq -r '.concursos[-1].data' public/data/mega-sena.json)
+          DAYS=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 86400 ))
+          echo "Último concurso da Mega-Sena: ${LAST} (${DAYS} dias atrás)"
+          if [ "$DAYS" -gt 10 ]; then
+            echo "::error::Dados desatualizados: último concurso há ${DAYS} dias."
+            exit 1
+          fi
+
+      - name: Abrir issue se algo falhou
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const titulo = 'Falha na atualização automática de dados';
+            const { data: abertas } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'open', labels: 'data-update-failure',
+            });
+            if (abertas.some((i) => i.title.startsWith(titulo))) return;
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: `${titulo} - ${new Date().toISOString().slice(0, 10)}`,
+              labels: ['bug', 'data-update-failure', 'automated'],
+              body: [
+                'O workflow **update-data** falhou.',
+                '',
+                `Execução: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                '',
+                'Verifique o passo que falhou (download, importação, validação ou commit/push).',
+                'Teste local: `npm run data:download && npm run data:import && npm run data:check`.',
+              ].join('\n'),
+            });

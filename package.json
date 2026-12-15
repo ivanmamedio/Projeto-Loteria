@@ -23,11 +23,11 @@
     "sri:generate": "node scripts/generate-sri.js"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.0.0",
+    "@astrojs/sitemap": "^3.7.8",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@fontsource/space-mono": "^5.3.1",
-    "astro": "^4.0.0"
+    "astro": "^7.5.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -35,7 +35,7 @@
     "@biomejs/biome": "^1.0.0",
     "@playwright/test": "^1.0.0",
     "@types/node": "^20.0.0",
-    "@vite-pwa/astro": "^1.0.0",
+    "@vite-pwa/astro": "^2.0.5",
     "@vitest/coverage-v8": "^1.0.0",
     "papaparse": "^5.0.0",
     "sharp": "^0.35.5",

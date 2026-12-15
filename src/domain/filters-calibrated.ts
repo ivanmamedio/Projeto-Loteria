@@ -1,12 +1,11 @@
 /**
- * Filtros de equilíbrio (E3) — QUANTIS CALIBRADOS (valores teóricos corrigidos)
+ * Filtros de equilíbrio (E3) — QUANTIS CALIBRADOS via Monte Carlo
  *
- * Correção: variância da soma dos quadrados para distribuição uniforme é
- * Var(X²) = 4N⁴/45 (não 2σ⁴ como no código anterior, que subestimava ~6x).
+ * Gerado automaticamente por scripts/calibrate-filters.ts
+ * N = 500.000 simulações por modalidade
+ * Cobertura alvo: 80% (intervalo central)
  *
- * Intervalos para cobertura ~80% (z=1.2816 bilateral).
- *
- * NÃO EDITE MANUALMENTE — rode `npx tsx scripts/calibrate-filters.ts` para recalibrar via Monte Carlo.
+ * NÃO EDITE MANUALMENTE — rode `npx tsx scripts/calibrate-filters.ts` para recalibrar.
  */
 
 export interface FiltrosCalibrados {
@@ -19,32 +18,32 @@ export interface FiltrosCalibrados {
 
 export const FILTROS_CALIBRADOS: Record<string, FiltrosCalibrados> = {
   'mega-sena': {
-    soma: { min: 135, max: 258 },
-    somaQuadrados: { min: 8500, max: 26500 },
-    pares: { min: 1, max: 5 },
-    impares: { min: 1, max: 5 },
-    maxPorFaixa: 3,
+    soma: { min: 130, max: 236 },
+    somaQuadrados: { min: 4124, max: 10753 },
+    pares: { min: 2, max: 4 },
+    impares: { min: 2, max: 4 },
+    maxPorFaixa: 2,
   },
   lotofacil: {
-    soma: { min: 130, max: 250 },
-    somaQuadrados: { min: 2200, max: 6200 },
-    pares: { min: 5, max: 10 },
-    impares: { min: 5, max: 10 },
-    maxPorFaixa: 4,
+    soma: { min: 172, max: 218 },
+    somaQuadrados: { min: 2686, max: 3937 },
+    pares: { min: 6, max: 9 },
+    impares: { min: 6, max: 9 },
+    maxPorFaixa: 8,
   },
   quina: {
-    soma: { min: 85, max: 335 },
-    somaQuadrados: { min: 4500, max: 22500 },
-    pares: { min: 0, max: 5 },
-    impares: { min: 0, max: 5 },
-    maxPorFaixa: 3,
+    soma: { min: 137, max: 268 },
+    somaQuadrados: { min: 5511, max: 16471 },
+    pares: { min: 1, max: 4 },
+    impares: { min: 1, max: 4 },
+    maxPorFaixa: 2,
   },
   lotomania: {
-    soma: { min: 700, max: 1300 },
-    somaQuadrados: { min: 15000, max: 45000 },
+    soma: { min: 841, max: 1139 },
+    somaQuadrados: { min: 50531, max: 81110 },
     pares: { min: 7, max: 13 },
     impares: { min: 7, max: 13 },
-    maxPorFaixa: 5,
+    maxPorFaixa: 4,
   },
 };
 
