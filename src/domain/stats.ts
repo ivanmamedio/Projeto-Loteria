@@ -176,12 +176,16 @@ export function pValorChiQuadradoExato(chi2: number, graus: number): number {
 }
 
 // F7: Qui-quadrado ajustado (chi2) de uniformidade das dezenas
+// Correção de população finita: cada concurso sorteia k dezenas sem reposição de N.
+// A variância da contagem de cada dezena é E·(1 - k/N), logo o χ² de Pearson tem
+// média ≈ N - k. O fator de correção é 1 / (1 - k/N) = N / (N - k).
 export function quiQuadrado(
   registros: number[][],
   universo: number,
 ): { chi2: number; graus: number; pValor: number } {
   const totalConcursos = registros.length;
   const dezenasPorSorteio = registros[0]?.length ?? 0;
+  const k = dezenasPorSorteio; // números sorteados por concurso
 
   // Determina se as dezenas são 0-based (ex.: Lotomania) ou 1-based.
   let minObs = Number.POSITIVE_INFINITY;
@@ -205,15 +209,17 @@ export function quiQuadrado(
   const esperado = (totalConcursos * dezenasPorSorteio) / universo;
   if (esperado === 0) return { chi2: 0, graus: universo - 1, pValor: 1 };
 
-  // Qui-quadrado bruto
+  // Qui-quadrado bruto (Pearson)
   let chi2Bruto = 0;
   for (let i = 0; i < universo; i++) {
     const diff = contagens[i] - esperado;
     chi2Bruto += (diff * diff) / esperado;
   }
 
-  // Qui-quadrado padrão (sem fator de correção arbitrário)
-  const chi2 = chi2Bruto;
+  // Correção de população finita (amostragem sem reposição)
+  // χ²_ajustado = χ²_bruto / (1 - k/N) = χ²_bruto * N / (N - k)
+  const fatorCorrecao = universo / (universo - k);
+  const chi2 = chi2Bruto * fatorCorrecao;
 
   const graus = universo - 1;
   // USA p-VALOR EXATO (incomplete gamma) em vez de Wilson-Hilferty
