@@ -179,7 +179,7 @@ function calibrarLjungBoxMC(
   replicas: number,
   seed: number,
 ): { stat05: number; stat01: number } {
-  const rng = createRng(seed);
+  const rng = mulberry32(seed);
   const stats: number[] = [];
 
   for (let r = 0; r < replicas; r++) {
@@ -376,7 +376,7 @@ export function bootstrapCI(
     return { media: m, ic95: [m, m], ic99: [m, m], bias: 0, se: 0 };
   }
 
-  const rng = createRng(seed);
+  const rng = mulberry32(seed);
   const bootstraps: number[] = [];
 
   for (let b = 0; b < B; b++) {
@@ -583,17 +583,8 @@ function normalCdf(x: number): number {
   return 0.5 * (1 + sign * erf);
 }
 
-// Mulberry32 PRNG
-function createRng(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// Mulberry32 PRNG - use imported mulberry32 from rng.ts
+// function createRng(seed: number) { ... } // REMOVED: duplicate of mulberry32 from rng.ts
 
 /* ============================================================
    8. RELATÓRIO COMPLETO DE VALIDAÇÃO
@@ -798,7 +789,7 @@ function calibrarLimiaresMC(
   ksThresholds: { p05: number; p01: number };
   ljungBoxThresholds: { stat05: number; stat01: number };
 } {
-  const rng = createRng(seed);
+  const rng = mulberry32(seed);
   const min = universo === 100 ? 0 : 1;
   const universoArr = Array.from({ length: universo }, (_, i) => min + i);
 

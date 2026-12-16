@@ -27,18 +27,18 @@ export function frequenciaDezenas(registro: number[][]): Record<number, number> 
 }
 
 // F5: Atraso de uma dezena (N-1 - indice da ultima aparicao; N se nunca apareceu)
+// Otimizado: uma única passagem reversa O(N) em vez de O(N) por dezena
 export function atrasoAcumulado(registro: number[][], dezena: number): number {
   const N = registro.length;
   if (N === 0) return 0;
 
-  let ultimoIndice = -1;
-  for (let i = 0; i < N; i++) {
+  for (let i = N - 1; i >= 0; i--) {
     const sortido = registro[i] ?? [];
-    if (sortido.includes(dezena)) ultimoIndice = i;
+    if (sortido.includes(dezena)) {
+      return N - 1 - i;
+    }
   }
-
-  if (ultimoIndice === -1) return N;
-  return N - 1 - ultimoIndice;
+  return N;
 }
 
 // F6: Valor-z de uma dezena
@@ -241,19 +241,20 @@ export function distribuicaoSomas(registros: number[][]): Record<number, number>
 }
 
 // Fórmulas complementares de probabilidade (hipergeométrica) e análise descritiva
+// NOTA: Use combCached/combBigInt/hipergeometricaPmfExact diretamente de combinatorics.ts
+// Estas funções wrapper são mantidas apenas para compatibilidade.
+
+/**
+ * @deprecated Use combCached from combinatorics.ts directly
+ */
 export function combinacoes(n: number, k: number): number {
   if (k < 0 || k > n || n < 0) return 0;
   if (k === 0 || k === n) return 1;
-  // Usar BigInt (combCached) para evitar perda de precisão em valores grandes
-  // (ex.: C(100,20) ≈ 5×10^20 excede Number.MAX_SAFE_INTEGER)
-  // Nota: para valores muito grandes, a conversão para Number perde precisão.
-  // Use combCached diretamente para cálculos que exigem precisão total.
   return Number(combCached(n, Math.min(k, n - k)));
 }
 
 /**
- * Calcula combinação usando BigInt para precisão total.
- * Retorna BigInt para evitar perda de precisão em valores grandes (ex.: Lotomania C(100,20)).
+ * @deprecated Use combCached from combinatorics.ts directly
  */
 export function combinacoesBigInt(n: number, k: number): bigint {
   if (k < 0 || k > n || n < 0) return 0n;

@@ -20,7 +20,8 @@ export function asStringArray(v: unknown): string[] {
 export function extractConcursos(
   opcoes: Record<string, unknown> | undefined,
 ): number[][] | undefined {
-  const raw = opt(opcoes, 'concursos', 'historico', 'dados', 'data', 'registros', 'draws', 'jogos');
+  // Aceita apenas a chave padrão 'concursos' para evitar colisão com chaves genéricas
+  const raw = opt(opcoes, 'concursos');
   if (Array.isArray(raw)) {
     if (raw.length === 0) return [];
     if (Array.isArray(raw[0])) return raw as number[][];
@@ -32,12 +33,6 @@ export function extractConcursos(
     const obj = raw as Record<string, unknown>;
     if (Array.isArray(obj.concursos)) {
       return (obj.concursos as { dezenas?: number[] }[]).map((x) => x.dezenas ?? []);
-    }
-    if (Array.isArray(obj.draws)) {
-      return (obj.draws as { dezenas?: number[] }[]).map((x) => x.dezenas ?? []);
-    }
-    if (Array.isArray(obj.registros)) {
-      return (obj.registros as { dezenas?: number[] }[]).map((x) => x.dezenas ?? []);
     }
   }
   return undefined;
