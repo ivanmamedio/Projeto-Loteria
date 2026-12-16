@@ -124,18 +124,27 @@ export function ksTest(
 
   // Use Monte Carlo thresholds if available, otherwise asymptotic
   const criticalValue = thresholds?.p05 ?? 1.48 / Math.sqrt(n);
-  // Use Monte Carlo p-value if thresholds available, otherwise asymptotic approximation
-  // Note: asymptotic formula 2*exp(-2nD²) is not valid for discrete distributions
-  const pValue = thresholds
-    ? (D >= thresholds.p01 ? 0.01 : D >= thresholds.p05 ? 0.05 : 0.10) // approximate from thresholds
-    : 2 * Math.exp(-2 * n * D * D); // asymptotic approximation (continuous only)
-
+  // For discrete distributions, use Monte Carlo thresholds if available
+  // Otherwise, warn that asymptotic p-value is approximate for discrete distributions
+  let pValue: number;
   let interpretacao: KSTestResult['interpretacao'] = 'compativel';
   if (thresholds) {
-    if (D >= thresholds.p01) interpretacao = 'divergente';
-    else if (D >= thresholds.p05) interpretacao = 'divergente';
+    if (D >= thresholds.p01) {
+      interpretacao = 'divergente';
+      pValue = 0.01;
+    } else if (D >= thresholds.p05) {
+      interpretacao = 'divergente';
+      pValue = 0.05;
+    } else {
+      interpretacao = 'compativel';
+      pValue = 0.10;
+    }
   } else {
-    if (D > criticalValue) interpretacao = 'divergente';
+    if (D > criticalValue) {
+      interpretacao = 'divergente';
+    }
+    // Asymptotic p-value (not valid for discrete, but best effort)
+    pValue = 2 * Math.exp(-2 * n * D * D);
   }
 
   return {
@@ -432,21 +441,67 @@ export interface CalibrationResult {
 }
 
 /**
- * Teste de calibração simplificado (placeholder).
- *
- * NOTA: As predições atuais são constantes (k/universo para todas as dezenas),
- * então ECE ≈ 0 por construção. Um teste real exigiria predições fora da amostra
+ * Teste de calibração: compara probabilidades preditas vs frequências observadas.
+ * Retorna ECE (Expected Calibration Error) e Brier Score.
+ * Para validação honesta, compare predições fora da amostra (out-of-sample)
  * por dezena (modelo treinado em janela passada, testado em próxima).
- *
  * Esta função é mantida para compatibilidade, mas não deve influenciar o veredito.
  */
-export function calibrationTest(_predicoes: number[], _observacoes: number[]): CalibrationResult {
+export function calibrationTest(predicoes: number[], observacoes: number[]): CalibrationResult {
+  if (predicoes.length !== observacoes.length || predicoes.length === 0) {
+    return {
+      bins: 0,
+      resultados: [],
+      brierScore: 0,
+      ece: 0,
+      interpretacao: 'nao-aplicavel',
+    };
+  }
+
+  const numBins = 10;
+  const bins: { count: number; predSum: number; obsSum: number }[] = Array.from(
+    { length: 10 },
+    () => ({ count: 0, predSum: 0, obsSum: 0 }),
+  );
+
+  for (let i = 0; i < predicoes.length; i++) {
+    const p = Math.max(0, Math.min(1, predicoes[i]));
+    const bin = Math.min(9, Math.floor(predicoes[i] * 10));
+    bins[bin].count++;
+    bins[bin].predSum += predicoes[i];
+    bins[bin].obsSum += observacoes[i];
+  }
+
+  let ece = 0;
+  let brierScore = 0;
+  const resultados: { bin: number; predMedia: number; obsMedia: number; count: number }[] = [];
+
+  for (let i = 0; i < 10; i++) {
+    const bin = bins[i];
+    if (bin.count > 0) {
+      const predMedia = bin.predSum / bin.count;
+      const obsMedia = bin.obsSum / bin.count;
+      ece += (bin.count / predicoes.length) * Math.abs(predMedia - obsMedia);
+      resultados.push({ bin: i, predMedia, obsMedia, count: bin.count });
+    }
+  }
+
+  for (let i = 0; i < predicoes.length; i++) {
+    const p = Math.max(0, Math.min(1, predicoes[i]));
+    brierScore += (p - observacoes[i]) ** 2;
+  }
+  brierScore /= predicoes.length;
+
+  let interpretacao: CalibrationResult['interpretacao'] = 'bem-calibrado';
+  if (ece > 0.1) interpretacao = 'mal-calibrado';
+  else if (ece > 0.05) interpretacao = 'moderadamente-calibrado';
+
   return {
-    bins: 0,
-    resultados: [],
-    brierScore: 0,
-    ece: 0,
-    interpretacao: 'nao-aplicavel',
+    bins: 10,
+    resultados,
+    brierScore,
+    ece,
+    interpretacao,
   };
 }
 

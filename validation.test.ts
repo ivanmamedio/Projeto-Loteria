@@ -63,12 +63,13 @@ describe('Validation — Detecção honesta de ilusões', () => {
     expect(r.ic95[1]).toBeGreaterThanOrEqual(mediaReal);
   });
 
-  it('calibrationTest: predições bem calibradas -> placeholder', () => {
+  it('calibrationTest: predições bem calibradas -> bem-calibrado', () => {
     const pred = Array(1000).fill(0.6);
     const obs = Array(1000).fill(0).map(() => Math.random() < 0.6 ? 1 : 0);
     const r = calibrationTest(pred, obs);
-    // Nova implementação: placeholder, não afeta veredito
-    expect(r.interpretacao).toBe('nao-aplicavel');
+    // Nova implementação: ECE bem calibrado
+    expect(r.interpretacao).toBe('bem-calibrado');
+    expect(r.ece).toBeLessThan(0.05);
   });
 
   it('gerarRelatorioValidacao: histórico aleatório -> veredito ALEATORIO ou ANOMALIAS-LEVES', () => {
