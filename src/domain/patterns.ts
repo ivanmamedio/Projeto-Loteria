@@ -24,7 +24,48 @@ function minUniv(universo: number, modalidadeId?: ModalidadeId): number {
   return minUniverso(modalidadeId);
 }
 
+// Simple LRU cache for PMI and co-occurrence matrices
+const pmiCache = new Map<string, number[][]>();
+const coocCache = new Map<string, number[][]>();
+const CACHE_MAX_SIZE = 10;
+
+function cacheKey(historico: number[][], universo: number, modalidadeId?: string): string {
+  const h = historico.length + '|' + universo + '|' + (modalidadeId ?? '');
+  return h;
+}
+
+function getCachedPMI(historico: number[][], universo: number, modalidadeId?: string): number[][] | null {
+  const key = cacheKey(historico, universo, modalidadeId);
+  return pmiCache.get(key) ?? null;
+}
+
+function setCachedPMI(historico: number[][], universo: number, modalidadeId: string | undefined, value: number[][]): void {
+  const key = cacheKey(historico, universo, modalidadeId);
+  if (pmiCache.size >= CACHE_MAX_SIZE) {
+    const firstKey = pmiCache.keys().next().value;
+    if (firstKey) pmiCache.delete(firstKey);
+  }
+  pmiCache.set(key, value);
+}
+
+function getCachedCooc(historico: number[][], universo: number, modalidadeId?: string): number[][] | null {
+  const key = cacheKey(historico, universo, modalidadeId);
+  return coocCache.get(key) ?? null;
+}
+
+function setCachedCooc(historico: number[][], universo: number, modalidadeId: string | undefined, value: number[][]): void {
+  const key = cacheKey(historico, universo, modalidadeId);
+  if (coocCache.size >= CACHE_MAX_SIZE) {
+    const firstKey = coocCache.keys().next().value;
+    if (firstKey) coocCache.delete(firstKey);
+  }
+  coocCache.set(key, value);
+}
+
 export function coocorrenciaMatriz(historico: number[][], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number[][] {
+  const cached = getCachedCooc(historico, universo, modalidadeId);
+  if (cached) return cached;
+  
   const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
@@ -42,10 +83,14 @@ export function coocorrenciaMatriz(historico: number[][], universo: number, moda
       }
     }
   }
+  setCachedCooc(historico, universo, modalidadeId, mat);
   return mat;
 }
 
 export function pmiMatriz(historico: number[][], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number[][] {
+  const cached = getCachedPMI(historico, universo, modalidadeId);
+  if (cached) return cached;
+  
   const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
@@ -85,6 +130,7 @@ export function pmiMatriz(historico: number[][], universo: number, modalidadeId?
       if (matRow) matRow[j] = Math.max(0, pmi);
     }
   }
+  setCachedPMI(historico, universo, modalidadeId, mat);
   return mat;
 }
 
