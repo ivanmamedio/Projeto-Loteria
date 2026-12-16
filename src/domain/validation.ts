@@ -114,6 +114,7 @@ export function ksTest(
     const tcdf = cdfTeorica(x);
     const diffPlus = Math.abs(ecdfPlus - tcdf);
     const diffMinus = Math.abs(ecdfMinus - tcdf);
+    // D = max(D+, D-)
     const diff = Math.max(diffPlus, diffMinus);
     if (diff > D) {
       D = diff;
@@ -121,9 +122,13 @@ export function ksTest(
     }
   }
 
+  // Use Monte Carlo thresholds if available, otherwise asymptotic
   const criticalValue = thresholds?.p05 ?? 1.48 / Math.sqrt(n);
-  // p-valor assintótico corrigido (apenas aproximação; preferir Monte Carlo via thresholds)
-  const pValue = 2 * Math.exp(-2 * n * D * D);
+  // Use Monte Carlo p-value if thresholds available, otherwise asymptotic approximation
+  // Note: asymptotic formula 2*exp(-2nD²) is not valid for discrete distributions
+  const pValue = thresholds
+    ? (D >= thresholds.p01 ? 0.01 : D >= thresholds.p05 ? 0.05 : 0.10) // approximate from thresholds
+    : 2 * Math.exp(-2 * n * D * D); // asymptotic approximation (continuous only)
 
   let interpretacao: KSTestResult['interpretacao'] = 'compativel';
   if (thresholds) {
@@ -165,11 +170,68 @@ export interface AutocorrelationResult {
  * H0: nenhuma autocorrelação até lag h.
  * Q = n(n+2) * Σ_{k=1}^h (acf_k² / (n-k)) ~ χ²(h) assintoticamente.
  */
+/**
+ * Monte Carlo calibration of Ljung-Box critical values under H0 (iid draws)
+ */
+function calibrarLjungBoxMC(
+  n: number,
+  h: number,
+  replicas: number,
+  seed: number,
+): { stat05: number; stat01: number } {
+  const rng = createRng(seed);
+  const stats: number[] = [];
+
+  for (let r = 0; r < replicas; r++) {
+    // Generate iid normal series
+    const series: number[] = [];
+    for (let i = 0; i < n; i++) {
+      // Box-Muller transform for normal distribution
+      const u1 = rng();
+      const u2 = rng();
+      const z0 = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      series.push(z0);
+    }
+
+    // Compute ACF
+    const acf: number[] = [];
+    for (let lag = 1; lag <= h; lag++) {
+      let cov = 0;
+      for (let i = 0; i < n - lag; i++) {
+        cov += series[i] * series[i + lag];
+      }
+      // Mean is 0, variance is 1 for standard normal
+      acf.push(cov / (n - lag));
+    }
+
+    // Compute Ljung-Box Q statistic
+    let q = 0;
+    for (let k = 1; k <= h; k++) {
+      const rho = acf[k - 1] ?? 0;
+      q += (rho * rho) / (n - k);
+    }
+    q *= n * (n + 2);
+    stats.push(q);
+  }
+
+  stats.sort((a, b) => a - b);
+  const p05 = stats[Math.floor(stats.length * 0.95)];
+  const p01 = stats[Math.floor(stats.length * 0.99)];
+  return { stat05: p05, stat01: p01 };
+}
+
+/**
+ * Teste de Ljung-Box (Q-statistic) para autocorrelação conjunta até lag h.
+ * H0: nenhuma autocorrelação até lag h.
+ * Q = n(n+2) * Σ_{k=1}^h (acf_k² / (n-k)) ~ χ²(h) assintoticamente.
+ * Com limiares Monte Carlo opcionais.
+ */
 function ljungBoxTest(
   acf: number[],
   n: number,
   h: number,
-): { stat: number; df: number; pValue: number } {
+  mcThresholds?: { stat05: number; stat01: number },
+): { stat: number; df: number; pValue: number; mcThresholds?: { stat05: number; stat01: number } } {
   if (n < h + 1) return { stat: 0, df: h, pValue: 1 };
   let q = 0;
   for (let k = 1; k <= h; k++) {
@@ -179,7 +241,7 @@ function ljungBoxTest(
   q *= n * (n + 2);
   // p-valor via qui-quadrado com h gl (aproximação assintótica)
   const pValue = 1 - pValorChiQuadradoExato(q, h);
-  return { stat: q, df: h, pValue };
+  return { stat: q, df: h, pValue, mcThresholds };
 }
 
 /**
@@ -191,6 +253,7 @@ export function autocorrelacaoAtrasos(
   historico: number[][],
   dezena: number,
   maxLag = 10,
+  mcLjungBoxThresholds?: { stat05: number; stat01: number },
 ): AutocorrelationResult {
   // Extrair série de gaps (atrasos entre aparições consecutivas)
   const gaps: number[] = [];
@@ -245,13 +308,20 @@ export function autocorrelacaoAtrasos(
     if (Math.abs(corr) > threshold) significantLags.push(lag);
   }
 
-  // Teste de Ljung-Box conjunto
-  const ljungBox = ljungBoxTest(acf, gaps.length, maxLag);
+  // Teste de Ljung-Box conjunto com limiares Monte Carlo
+  const ljungBox = ljungBoxTest(acf, gaps.length, maxLag, mcLjungBoxThresholds);
 
-  // Interpretação baseada no Ljung-Box (mais poderoso que contar lags individuais)
+  // Interpretação baseada no Ljung-Box com limiares Monte Carlo
   let interpretacao: AutocorrelationResult['interpretacao'] = 'sem-memoria';
-  if (ljungBox.pValue < 0.01) interpretacao = 'memoria-forte';
-  else if (ljungBox.pValue < 0.05) interpretacao = 'memoria-fraca';
+  const mcThresholds = ljungBox.mcThresholds;
+  if (mcThresholds) {
+    if (ljungBox.stat >= mcThresholds.stat01) interpretacao = 'memoria-forte';
+    else if (ljungBox.stat >= mcThresholds.stat05) interpretacao = 'memoria-fraca';
+  } else {
+    // Fallback para p-valor assintótico
+    if (ljungBox.pValue < 0.01) interpretacao = 'memoria-forte';
+    else if (ljungBox.pValue < 0.05) interpretacao = 'memoria-fraca';
+  }
 
   return {
     lags: Array.from({ length: maxLag }, (_, i) => i + 1),
@@ -564,7 +634,7 @@ export function gerarRelatorioValidacao(
   const dezenasTeste = dezenas; // todas as dezenas do universo
 
   // Pré-calcular limiares via Monte Carlo sob H0
-  const { runsThresholds, ksThresholds } = calibrarLimiaresMC(
+  const { runsThresholds, ksThresholds, ljungBoxThresholds } = calibrarLimiaresMC(
     universo,
     k,
     nConcursos,
@@ -583,7 +653,8 @@ export function gerarRelatorioValidacao(
 
   for (const d of dezenasTeste) {
     runsTestResults[d] = runsTest(historico, d, runsThresholds);
-    autocorrelacao[d] = autocorrelacaoAtrasos(historico, d);
+    // Passar limiares Monte Carlo para Ljung-Box
+    autocorrelacao[d] = autocorrelacaoAtrasos(historico, d, 10, ljungBoxThresholds);
 
     const gaps: number[] = [];
     let ultima = -1;
@@ -712,13 +783,18 @@ function calibrarLimiaresMC(
   nDezenas: number,
   replicas: number,
   seed: number,
-): { runsThresholds: { p05: number; p01: number }; ksThresholds: { p05: number; p01: number } } {
+): {
+  runsThresholds: { p05: number; p01: number };
+  ksThresholds: { p05: number; p01: number };
+  ljungBoxThresholds: { stat05: number; stat01: number };
+} {
   const rng = createRng(seed);
   const min = universo === 100 ? 0 : 1;
   const universoArr = Array.from({ length: universo }, (_, i) => min + i);
 
   const runsZScores: number[] = [];
   const ksDValues: number[] = [];
+  const ljungBoxStats: number[] = [];
 
   for (let r = 0; r < replicas; r++) {
     const histSim: number[][] = [];
@@ -774,16 +850,44 @@ function calibrarLimiaresMC(
         }
         ksDValues.push(D);
       }
+
+      // Ljung-Box statistic for this replica
+      if (gaps.length > 10) {
+        const media = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+        const variancia = gaps.reduce((a, x) => a + (x - media) ** 2, 0) / gaps.length;
+        const acf: number[] = [];
+        const maxLag = 10;
+        for (let lag = 1; lag <= 10; lag++) {
+          let cov = 0;
+          for (let i = 0; i < gaps.length - lag; i++) {
+            const gi = gaps[i];
+            const gj = gaps[i + lag];
+            if (gi === undefined || gj === undefined) continue;
+            cov += (gi - media) * (gj - media);
+          }
+          const corr = cov / ((gaps.length - lag) * variancia);
+          acf.push(corr);
+        }
+        let q = 0;
+        for (let lag = 1; lag <= 10; lag++) {
+          const rho = acf[lag - 1] ?? 0;
+          q += (rho * rho) / (gaps.length - lag);
+        }
+        q *= gaps.length * (gaps.length + 2);
+        ljungBoxStats.push(q);
+      }
     }
   }
 
   runsZScores.sort((a, b) => a - b);
   ksDValues.sort((a, b) => a - b);
+  ljungBoxStats.sort((a, b) => a - b);
   const p05 = (arr: number[]): number => (arr.length > 0 ? arr[Math.floor(arr.length * 0.95)]! : 0);
   const p01 = (arr: number[]): number => (arr.length > 0 ? arr[Math.floor(arr.length * 0.99)]! : 0);
 
   return {
     runsThresholds: { p05: p05(runsZScores), p01: p01(runsZScores) },
     ksThresholds: { p05: p05(ksDValues), p01: p01(ksDValues) },
+    ljungBoxThresholds: { stat05: p05(ljungBoxStats), stat01: p01(ljungBoxStats) },
   };
 }
