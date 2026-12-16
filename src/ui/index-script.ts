@@ -158,7 +158,7 @@ function setModalidadeHero(mod: string): void {
   selectMod.value = mod;
 
   // Atualizar botões do hero
-  modalityBtns.forEach((b) => {
+  for (const b of modalityBtns) {
     const isActive = b.dataset.modalidade === mod;
     b.setAttribute('aria-pressed', String(isActive));
     if (isActive) {
@@ -166,19 +166,19 @@ function setModalidadeHero(mod: string): void {
     } else {
       b.classList.remove('active');
     }
-  });
+  }
 
   // Re-renderizar grade
   renderizarGrade();
   atualizarBotao();
 }
 
-modalityBtns.forEach((b) => {
+for (const b of modalityBtns) {
   b.addEventListener('click', () => {
     const mod = b.dataset.modalidade;
     if (mod) setModalidadeHero(mod);
   });
-});
+}
 
 // Sincronizar select do gerador com hero
 selectMod.addEventListener('change', () => {
@@ -263,10 +263,26 @@ function criarGameCard(
   const actions = document.createElement('div');
   actions.className = 'game-card__actions';
 
-  const btnCopy = criarBotaoAcao('copy', 'Copiar dezenas', '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>');
-  const btnDownload = criarBotaoAcao('download', 'Baixar imagem', '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>');
-  const btnShare = criarBotaoAcao('share', 'Compartilhar', '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="19" r="3"></circle><line x1="21" y1="21" x2="15" y2="15"></line>');
-  const btnTxt = criarBotaoAcao('txt', 'Baixar TXT', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>');
+  const btnCopy = criarBotaoAcao(
+    'copy',
+    'Copiar dezenas',
+    '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
+  );
+  const btnDownload = criarBotaoAcao(
+    'download',
+    'Baixar imagem',
+    '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+  );
+  const btnShare = criarBotaoAcao(
+    'share',
+    'Compartilhar',
+    '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="19" r="3"></circle><line x1="21" y1="21" x2="15" y2="15"></line>',
+  );
+  const btnTxt = criarBotaoAcao(
+    'txt',
+    'Baixar TXT',
+    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
+  );
 
   actions.appendChild(btnCopy);
   actions.appendChild(btnDownload);
@@ -539,7 +555,7 @@ async function executarSorteio(
     if (!isHero) {
       let metaText = `Janela: ${resultado.meta.janela} concursos · Taxa de aceitação: ${(resultado.meta.taxaAceitacao * 100).toFixed(1)}%`;
       if (resultado.meta.fallback && resultado.meta.fallback.length > 0) {
-        const removidos = resultado.meta.fallback.map((f: any) => f.removidos).join(', ');
+        const removidos = resultado.meta.fallback.map((f: FallbackInfo) => f.removidos).join(', ');
         metaText += ` ⚠️ Fallback aplicado: ${removidos} relaxado(s)`;
       }
       meta.textContent = metaText;
@@ -622,19 +638,21 @@ function renderizarHistorico(): void {
 
 btnLimparGrade.addEventListener('click', () => {
   selecionadas.clear();
-  grade.querySelectorAll('.number-btn').forEach((el) => {
+  for (const el of grade.querySelectorAll('.number-btn')) {
     el.classList.remove('selected');
     el.setAttribute('aria-pressed', 'false');
-  });
+  }
   atualizarSelecaoInfo();
 });
 
 btnSelecionarTodos.addEventListener('click', () => {
-  dezenasDoUniverso(selectMod.value as ModalidadeId).forEach((d) => selecionadas.add(d));
-  grade.querySelectorAll('.number-btn').forEach((el) => {
+  for (const d of dezenasDoUniverso(selectMod.value as ModalidadeId)) {
+    selecionadas.add(d);
+  }
+  for (const el of grade.querySelectorAll('.number-btn')) {
     el.classList.add('selected');
     el.setAttribute('aria-pressed', 'true');
-  });
+  }
   atualizarSelecaoInfo();
 });
 
