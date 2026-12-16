@@ -239,32 +239,55 @@ function criarGameCard(
 ): HTMLElement {
   const card = document.createElement('div');
   card.className = `game-card${isHero ? ' game-card--hero' : ''}`;
-  card.innerHTML = `
-    <div class="game-card__header">
-      <span class="game-card__index">Jogo ${index}</span>
-      <span class="game-card__modalidade">${modalidade.toUpperCase()}</span>
-    </div>
-    <div class="game-card__dezenas">${texto}</div>
-    <div class="game-card__actions">
-      <button type="button" class="btn btn-ghost btn-sm" data-action="copy" aria-label="Copiar dezenas">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-        Copiar
-      </button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="download" aria-label="Baixar imagem">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        Baixar
-      </button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="share" aria-label="Compartilhar">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="19" r="3"></circle><line x1="21" y1="21" x2="15" y2="15"></line></svg>
-        Compartilhar
-      </button>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="txt" aria-label="Baixar TXT">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-        TXT
-      </button>
-    </div>
-  `;
+
+  // Header
+  const header = document.createElement('div');
+  header.className = 'game-card__header';
+  const spanIndex = document.createElement('span');
+  spanIndex.className = 'game-card__index';
+  spanIndex.textContent = `Jogo ${index}`;
+  const spanMod = document.createElement('span');
+  spanMod.className = 'game-card__modalidade';
+  spanMod.textContent = modalidade.toUpperCase();
+  header.appendChild(spanIndex);
+  header.appendChild(spanMod);
+  card.appendChild(header);
+
+  // Dezenas
+  const dezenasDiv = document.createElement('div');
+  dezenasDiv.className = 'game-card__dezenas';
+  dezenasDiv.textContent = texto;
+  card.appendChild(dezenasDiv);
+
+  // Actions
+  const actions = document.createElement('div');
+  actions.className = 'game-card__actions';
+
+  const btnCopy = criarBotaoAcao('copy', 'Copiar dezenas', '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>');
+  const btnDownload = criarBotaoAcao('download', 'Baixar imagem', '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>');
+  const btnShare = criarBotaoAcao('share', 'Compartilhar', '<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="19" r="3"></circle><line x1="21" y1="21" x2="15" y2="15"></line>');
+  const btnTxt = criarBotaoAcao('txt', 'Baixar TXT', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>');
+
+  actions.appendChild(btnCopy);
+  actions.appendChild(btnDownload);
+  actions.appendChild(btnShare);
+  actions.appendChild(btnTxt);
+  card.appendChild(actions);
+
   return card;
+}
+
+function criarBotaoAcao(action: string, label: string, svgPath: string): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-ghost btn-sm';
+  btn.setAttribute('data-action', action);
+  btn.setAttribute('aria-label', label);
+  btn.innerHTML = `
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${svgPath}</svg>
+    ${label}
+  `;
+  return btn;
 }
 
 async function gerarImagemJogos(jogos: number[][], modalidade: string): Promise<Blob | null> {
@@ -576,11 +599,23 @@ function renderizarHistorico(): void {
     const li = document.createElement('li');
     li.className = 'history-item';
     const texto = item.dezenas.map((d: number) => pad2(d)).join(' - ');
-    li.innerHTML = `
-      <span class="history-modalidade">${item.modalidade.toUpperCase()}</span>
-      <span class="history-dezenas">${texto}</span>
-      <time class="history-time" datetime="${item.timestamp}">${new Date(item.timestamp).toLocaleString('pt-BR')}</time>
-    `;
+
+    const spanMod = document.createElement('span');
+    spanMod.className = 'history-modalidade';
+    spanMod.textContent = item.modalidade.toUpperCase();
+    li.appendChild(spanMod);
+
+    const spanDez = document.createElement('span');
+    spanDez.className = 'history-dezenas';
+    spanDez.textContent = texto;
+    li.appendChild(spanDez);
+
+    const timeEl = document.createElement('time');
+    timeEl.className = 'history-time';
+    timeEl.setAttribute('datetime', item.timestamp);
+    timeEl.textContent = new Date(item.timestamp).toLocaleString('pt-BR');
+    li.appendChild(timeEl);
+
     historicoLista.appendChild(li);
   }
 }
