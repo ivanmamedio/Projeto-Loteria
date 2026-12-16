@@ -497,7 +497,15 @@ export async function sensitivityAnalysis(
   const modalidade = modalidadePorId(baseRequest.modalidade);
   const k = modalidade.dezenasSorteadas;
   const universo = modalidade.universo;
-  const mediaAcertosTeorica = (k * k) / universo;
+  // Expected acertos depends on bet size (tamanhoAposta), not just k
+  // For Lotomania, bet size is 50, not k=20
+  const tamanhoAposta = modalidade.maxDezenas; // minDezenas == maxDezenas for fixed bet
+  const mediaAcertosTeorica = (tamanhoAposta * k) / universo;
+
+  // Use most recent nTestes concursos for comparison
+  const historicoParaComparacao = historico
+    ? historico.slice(-nTestes)
+    : null;
 
   // Sorteios aleatórios para comparação (se não houver histórico)
   const sorteiosAleatorios: number[][] = [];
@@ -508,6 +516,8 @@ export async function sensitivityAnalysis(
       sorteiosAleatorios.push(sorteio);
     }
   }
+
+  const historicoParaComparacaoFinal = historicoParaComparacao ?? sorteiosAleatorios;
 
   for (const valor of valores) {
     const req = { ...baseRequest, opcoes: { ...baseRequest.opcoes, [parametro]: valor } };
@@ -525,8 +535,8 @@ export async function sensitivityAnalysis(
       const jogos = resultado.games ?? [];
       for (const jogo of jogos) {
         const dezenasJogo = jogo.dezenas ?? [];
-        // Comparar com sorteios históricos (ciclico) ou aleatórios
-        const sorteiosParaComparar = historico ?? sorteiosAleatorios;
+        // Comparar com os nTestes concursos mais recentes (ciclico)
+        const sorteiosParaComparar = historicoParaComparacaoFinal;
         const sorteioReferencia = sorteiosParaComparar[t % sorteiosParaComparar.length] ?? [];
         const acertos = dezenasJogo.filter((d) => sorteioReferencia.includes(d)).length;
         somaAcertos += acertos;
