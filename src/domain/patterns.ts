@@ -388,8 +388,7 @@ export function quantumWalkPesos(ctx: PatternContext): number[] {
   // Debug: log se não unitário (apenas em dev)
   // Não avisar quando k=0 (sem histórico) pois totalProb=0 é esperado e tratado pelo fallback
   if (
-    typeof process !== 'undefined' &&
-    process.env.NODE_ENV !== 'production' &&
+    import.meta.env.DEV &&
     k > 0 &&
     Math.abs(totalProb - 1) > 1e-6
   ) {
