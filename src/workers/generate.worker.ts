@@ -53,7 +53,6 @@ type GameMeta = {
     bins: number;
     amostras: number;
   };
-  janelaOtima?: number;
 };
 
 self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
@@ -117,7 +116,6 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         fallbackDepth: resultado.meta.fallbackDepth,
         fallback: resultado.meta.fallback,
         calibracao: resultado.meta.calibracao,
-        janelaOtima: resultado.meta.janelaOtima,
       };
 
       self.postMessage({

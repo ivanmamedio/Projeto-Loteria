@@ -11,7 +11,7 @@ import { ultimosN } from '../stats';
 import type { Game, GameRequest } from '../types';
 import { ALGORITHM_VERSION } from '../version';
 
-import { encontrarJanelaOtima } from './adaptive-window';
+// Adaptive window removed (J6): in honest lottery, no window is better than uniform
 import { runCalibration } from './calibration';
 import { generateCandidatePool, generateCandidates } from './candidates';
 import { diversifyWithSA } from './diversification';
@@ -42,7 +42,6 @@ export function generateGames(
     algorithmVersion: string;
     seed: number;
     janela: number;
-    janelaOtima?: number;
     taxaAceitacao: number;
     estrategiasAtivas: string[];
     tamanhoAposta: number;
@@ -149,8 +148,6 @@ export function generateGames(
   const beta = betaFromOpcoes(opcoes);
   const evitaCal = flag('evitaCalendario') || flag('evitaPadraoCalendario') || flag('calendario');
   const calibrar = flag('calibrar') || flag('calibration');
-  const janelaAdaptativa = flag('janelaAdaptativa') || flag('adaptiveWindow');
-  const usarBMA = flag('bma') || flag('bayesianModelAveraging') || flag('useBMA');
   const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
   const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
 
@@ -166,11 +163,8 @@ export function generateGames(
 
   const concursos = extractConcursos(opcoes);
 
-  // Janela adaptativa: se solicitado e há histórico suficiente, encontra janela ótima
-  let janelaFinal = janelaReq;
-  if (janelaAdaptativa && concursos && concursos.length > 50) {
-    janelaFinal = encontrarJanelaOtima(concursos, modalidade);
-  }
+  // Janela fixa (sem adaptação): em sorteio honesto, nenhuma janela supera o uniforme
+  const janelaFinal = janelaReq;
 
   const windowed = concursos ? ultimosN(concursos, janelaFinal) : [];
   const janelaUsada = windowed.length > 0 ? windowed.length : janelaFinal;
@@ -188,7 +182,6 @@ export function generateGames(
     usarE2,
     beta,
     evitaCal,
-    usarBMA,
     usarPadroes,
   );
 
@@ -478,9 +471,7 @@ export function generateGames(
     fallback: fallbacksAplicados.length > 0 ? fallbacksAplicados : undefined,
   };
 
-  const metaWithOptional = janelaAdaptativa
-    ? { ...metaBase, janelaOtima: janelaFinal as number }
-    : metaBase;
+  const metaWithOptional = metaBase;
 
   result.meta = calibrationResult
     ? {

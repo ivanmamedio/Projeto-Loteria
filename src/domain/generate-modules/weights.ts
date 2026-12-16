@@ -27,7 +27,6 @@ export function calculateWeights(
   usarE2: boolean,
   beta: number,
   _evitaCal: boolean,
-  usarBMA: boolean,
   usarPadroes = false,
 ): WeightCalculationResult {
   const freqRec = windowed.length > 0 ? frequenciaDezenas(windowed) : {};
@@ -109,7 +108,6 @@ export function calculateWeights(
         k: modalidade.dezenasSorteadas,
         fibonacciIntensidade: fibIntensidade,
       },
-      usarBMA,
     );
     weights = weights.map((x, i) => x * (pw[i] ?? 1));
   }
