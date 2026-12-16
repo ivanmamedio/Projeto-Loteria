@@ -419,6 +419,7 @@ async function executarSorteio(
           filtros: filtros.checked,
           diversificar: diversificar.checked,
           evitaCal: evitaCal.checked,
+          padroes: (document.getElementById('padroes') as HTMLInputElement)?.checked ?? false,
           janela: Math.max(1, Number(janela.value) || 100),
         },
         quantidade: q,
