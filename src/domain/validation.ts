@@ -101,34 +101,29 @@ export function ksTest(
   }
 
   const sorted = [...amostra].sort((a, b) => a - b);
-  let D = 0;
-  let xMax = 0;
+  let Dplus = 0;
+  let Dminus = 0;
 
   for (let i = 0; i < n; i++) {
     const x = sorted[i];
     if (x === undefined) continue;
+    const tcdf = cdfTeorica(x);
     // D+ = max_i |(i+1)/n - F(x_i)|
     const ecdfPlus = (i + 1) / n;
-    // D- = max_i |F(x_i) - i/n|
-    const ecdfMinus = i / n;
-    const tcdf = cdfTeorica(x);
-    const diffPlus = Math.abs(ecdfPlus - tcdf);
-    const diffMinus = Math.abs(ecdfMinus - tcdf);
-    // D = max(D+, D-)
-    const diff = Math.max(diffPlus, diffMinus);
-    if (diff > D) {
-      D = diff;
-      xMax = x;
-    }
+    // D- = max_i |F(x_i) - i/n| (note: i/n not (i+1)/n)
+    const diffPlus = Math.abs((i + 1) / n - tcdf);
+    const diffMinus = Math.abs(tcdf - i / n);
+    if (diffPlus > Dplus) Dplus = diffPlus;
+    if (diffMinus > Dminus) Dminus = diffMinus;
   }
 
-  // Use Monte Carlo thresholds if available, otherwise asymptotic
+  const D = Math.max(Dplus, Dminus);
   const criticalValue = thresholds?.p05 ?? 1.48 / Math.sqrt(n);
-  // For discrete distributions, use Monte Carlo thresholds if available
-  // Otherwise, warn that asymptotic p-value is approximate for discrete distributions
+
   let pValue: number;
   let interpretacao: KSTestResult['interpretacao'] = 'compativel';
   if (thresholds) {
+    // Use Monte Carlo thresholds
     if (D >= thresholds.p01) {
       interpretacao = 'divergente';
       pValue = 0.01;
@@ -140,19 +135,23 @@ export function ksTest(
       pValue = 0.10;
     }
   } else {
-    if (D > criticalValue) {
-      interpretacao = 'divergente';
-    }
     // Asymptotic p-value (not valid for discrete, but best effort)
-    pValue = 2 * Math.exp(-2 * n * D * D);
+    const pValueAsymptotic = 2 * Math.exp(-2 * n * D * D);
+    if (D > 1.48 / Math.sqrt(n)) {
+      pValue = Math.min(1, pValueAsymptotic);
+      interpretacao = 'divergente';
+    } else {
+      pValue = Math.min(1, pValueAsymptotic);
+      interpretacao = 'compativel';
+    }
   }
 
   return {
-    ksStatistic: D,
-    criticalValue,
+    ksStatistic: Math.max(0, D),
+    criticalValue: 1.48 / Math.sqrt(n),
     pValue: Math.min(1, pValue),
     interpretacao,
-    detalhes: { maximoDesvio: D, ondeOcorre: xMax },
+    detalhes: { maximoDesvio: D, ondeOcorre: 0 },
   };
 }
 
