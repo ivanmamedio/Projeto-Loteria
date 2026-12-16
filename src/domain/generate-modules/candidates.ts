@@ -74,7 +74,7 @@ export function generateCandidatePool(
   let aceitos = 0;
   let lastProgressUpdate = 0;
 
-  const totalCandidatos = Math.max(50, 30 * q);
+  const totalCandidatos = Math.max(100, 50 * q);
 
   const updateProgress = (current: number, total: number) => {
     const progress = Math.min(10 + Math.floor((current / total) * 80), 90);

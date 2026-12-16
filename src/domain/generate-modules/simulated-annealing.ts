@@ -36,9 +36,19 @@ export function simulatedAnnealingDiversificacao(
   };
 
   // Estado inicial: greedy (primeiro + mais distantes)
-  const selecionados: number[] = [0]; // índice do primeiro candidato
+  // A11: escolher seed mais "central" em vez de sempre o primeiro
+  // Calcular a dezena mais central (média das dezenas) como seed inicial
+  const candidatoCentral = candidatos.reduce((best, curr, idx) => {
+    const media = curr.reduce((a, b) => a + b, 0) / curr.length;
+    const diffBest = Math.abs(best.reduce((a, b) => a + b, 0) / best.length - media);
+    const diffCurr = Math.abs(curr.reduce((a, b) => a + b, 0) / curr.length - media);
+    return diffCurr < diffBest ? curr : best;
+  }, candidatos[0]);
+
+  const idxCentral = candidatos.indexOf(candidatoCentral);
+  const selecionados: number[] = [idxCentral];
   const disponiveis = new Set(Array.from({ length: n }, (_, i) => i));
-  disponiveis.delete(0);
+  disponiveis.delete(idxCentral);
 
   // Adicionar q-1 jogos via greedy como ponto de partida
   while (selecionados.length < q && disponiveis.size > 0) {
