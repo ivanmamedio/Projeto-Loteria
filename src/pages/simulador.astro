@@ -487,15 +487,46 @@ const janelaPadrao = 100;
       const diff = (r.mediaAcertosObservada - r.mediaAcertosEsperada).toFixed(4);
       const pValor = r.quiQuadrado?.pValor ?? 1;
       const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${est.cor};margin-right:8px;"></span> ${r.estrategiaUsada || id}</td>
-        <td>${r.mediaAcertosObservada.toFixed(4)}</td>
-        <td>${r.desvioAcertosObservado?.toFixed(4) ?? '—'}</td>
-        <td>${r.mediaAcertosEsperada.toFixed(4)}</td>
-        <td style="color:${parseFloat(diff) >= 0 ? '#10b981' : '#ef4444'};font-weight:600;">${diff >= 0 ? '+' : ''}${diff}</td>
-        <td>${r.quiQuadrado?.pValor?.toFixed(4) ?? '—'}</td>
-        <td>${(r.taxaAceitacaoMedia * 100).toFixed(1)}%</td>
-      `;
+
+      const tdEst = document.createElement('td');
+      const colorSpan = document.createElement('span');
+      colorSpan.style.display = 'inline-block';
+      colorSpan.style.width = '12px';
+      colorSpan.style.height = '12px';
+      colorSpan.style.borderRadius = '50%';
+      colorSpan.style.background = est.cor;
+      colorSpan.style.marginRight = '8px';
+      tdEst.appendChild(colorSpan);
+      tdEst.appendChild(document.createTextNode(r.estrategiaUsada || id));
+      tr.appendChild(tdEst);
+
+      const tdMedia = document.createElement('td');
+      tdMedia.textContent = r.mediaAcertosObservada.toFixed(4);
+      tr.appendChild(tdMedia);
+
+      const tdDesvio = document.createElement('td');
+      tdDesvio.textContent = r.desvioAcertosObservado?.toFixed(4) ?? '—';
+      tr.appendChild(tdDesvio);
+
+      const tdTeorica = document.createElement('td');
+      tdTeorica.textContent = r.mediaAcertosEsperada.toFixed(4);
+      tr.appendChild(tdTeorica);
+
+      const tdDiff = document.createElement('td');
+      const diffVal = parseFloat(diff);
+      tdDiff.style.color = diffVal >= 0 ? '#10b981' : '#ef4444';
+      tdDiff.style.fontWeight = '600';
+      tdDiff.textContent = `${diffVal >= 0 ? '+' : ''}${diff}`;
+      tr.appendChild(tdDiff);
+
+      const tdPValor = document.createElement('td');
+      tdPValor.textContent = r.quiQuadrado?.pValor?.toFixed(4) ?? '—';
+      tr.appendChild(tdPValor);
+
+      const tdTaxa = document.createElement('td');
+      tdTaxa.textContent = `${(r.taxaAceitacaoMedia * 100).toFixed(1)}%`;
+      tr.appendChild(tdTaxa);
+
       tbody.appendChild(tr);
     }
   }
