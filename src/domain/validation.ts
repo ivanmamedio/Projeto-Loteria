@@ -109,7 +109,6 @@ export function ksTest(
     if (x === undefined) continue;
     const tcdf = cdfTeorica(x);
     // D+ = max_i |(i+1)/n - F(x_i)|
-    const ecdfPlus = (i + 1) / n;
     // D- = max_i |F(x_i) - i/n| (note: i/n not (i+1)/n)
     const diffPlus = Math.abs((i + 1) / n - tcdf);
     const diffMinus = Math.abs(tcdf - i / n);
@@ -118,7 +117,6 @@ export function ksTest(
   }
 
   const D = Math.max(Dplus, Dminus);
-  const criticalValue = thresholds?.p05 ?? 1.48 / Math.sqrt(n);
 
   let pValue: number;
   let interpretacao: KSTestResult['interpretacao'] = 'compativel';
@@ -132,7 +130,7 @@ export function ksTest(
       pValue = 0.05;
     } else {
       interpretacao = 'compativel';
-      pValue = 0.10;
+      pValue = 0.1;
     }
   } else {
     // Asymptotic p-value (not valid for discrete, but best effort)
@@ -179,56 +177,6 @@ export interface AutocorrelationResult {
  * Q = n(n+2) * Σ_{k=1}^h (acf_k² / (n-k)) ~ χ²(h) assintoticamente.
  */
 /**
- * Monte Carlo calibration of Ljung-Box critical values under H0 (iid draws)
- */
-function calibrarLjungBoxMC(
-  n: number,
-  h: number,
-  replicas: number,
-  seed: number,
-): { stat05: number; stat01: number } {
-  const rng = mulberry32(seed);
-  const stats: number[] = [];
-
-  for (let r = 0; r < replicas; r++) {
-    // Generate iid normal series
-    const series: number[] = [];
-    for (let i = 0; i < n; i++) {
-      // Box-Muller transform for normal distribution
-      const u1 = rng();
-      const u2 = rng();
-      const z0 = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      series.push(z0);
-    }
-
-    // Compute ACF
-    const acf: number[] = [];
-    for (let lag = 1; lag <= h; lag++) {
-      let cov = 0;
-      for (let i = 0; i < n - lag; i++) {
-        cov += series[i] * series[i + lag];
-      }
-      // Mean is 0, variance is 1 for standard normal
-      acf.push(cov / (n - lag));
-    }
-
-    // Compute Ljung-Box Q statistic
-    let q = 0;
-    for (let k = 1; k <= h; k++) {
-      const rho = acf[k - 1] ?? 0;
-      q += (rho * rho) / (n - k);
-    }
-    q *= n * (n + 2);
-    stats.push(q);
-  }
-
-  stats.sort((a, b) => a - b);
-  const p05 = stats[Math.floor(stats.length * 0.95)];
-  const p01 = stats[Math.floor(stats.length * 0.99)];
-  return { stat05: p05, stat01: p01 };
-}
-
-/**
  * Teste de Ljung-Box (Q-statistic) para autocorrelação conjunta até lag h.
  * H0: nenhuma autocorrelação até lag h.
  * Q = n(n+2) * Σ_{k=1}^h (acf_k² / (n-k)) ~ χ²(h) assintoticamente.
@@ -239,8 +187,13 @@ function ljungBoxTest(
   n: number,
   h: number,
   mcThresholds?: { stat05: number; stat01: number },
-): { stat: number; df: number; pValue: number; mcThresholds?: { stat05: number; stat01: number } } {
-  if (n < h + 1) return { stat: 0, df: h, pValue: 1 };
+): {
+  stat: number;
+  df: number;
+  pValue: number;
+  mcThresholds: { stat05: number; stat01: number } | undefined;
+} {
+  if (n < h + 1) return { stat: 0, df: h, pValue: 1, mcThresholds: undefined };
   let q = 0;
   for (let k = 1; k <= h; k++) {
     const rho = acf[k - 1] ?? 0;
@@ -434,6 +387,7 @@ export interface CalibrationResult {
   interpretacao:
     | 'bem-calibrado'
     | 'mal-calibrado'
+    | 'moderadamente-calibrado'
     | 'melhor-que-uniforme'
     | 'pior-que-uniforme'
     | 'nao-aplicavel';
@@ -457,37 +411,46 @@ export function calibrationTest(predicoes: number[], observacoes: number[]): Cal
     };
   }
 
-  const numBins = 10;
   const bins: { count: number; predSum: number; obsSum: number }[] = Array.from(
     { length: 10 },
     () => ({ count: 0, predSum: 0, obsSum: 0 }),
   );
 
   for (let i = 0; i < predicoes.length; i++) {
-    const p = Math.max(0, Math.min(1, predicoes[i]));
-    const bin = Math.min(9, Math.floor(predicoes[i] * 10));
-    bins[bin].count++;
-    bins[bin].predSum += predicoes[i];
-    bins[bin].obsSum += observacoes[i];
+    const pred = predicoes[i] ?? 0;
+    const p = Math.max(0, Math.min(1, pred));
+    const bin = Math.min(9, Math.floor(p * 10));
+    bins[bin]!.count++;
+    bins[bin]!.predSum += p;
+    bins[bin]!.obsSum += observacoes[i] ?? 0;
   }
 
   let ece = 0;
   let brierScore = 0;
-  const resultados: { bin: number; predMedia: number; obsMedia: number; count: number }[] = [];
+  const resultados: {
+    bin: number;
+    probMedia: number;
+    freqObservada: number;
+    n: number;
+    erro: number;
+  }[] = [];
 
   for (let i = 0; i < 10; i++) {
-    const bin = bins[i];
+    const bin = bins[i]!;
     if (bin.count > 0) {
-      const predMedia = bin.predSum / bin.count;
-      const obsMedia = bin.obsSum / bin.count;
-      ece += (bin.count / predicoes.length) * Math.abs(predMedia - obsMedia);
-      resultados.push({ bin: i, predMedia, obsMedia, count: bin.count });
+      const probMedia = bin.predSum / bin.count;
+      const freqObservada = bin.obsSum / bin.count;
+      const n = bin.count;
+      const erro = Math.abs(probMedia - freqObservada);
+      ece += (n / predicoes.length) * erro;
+      resultados.push({ bin: i, probMedia, freqObservada, n, erro });
     }
   }
 
   for (let i = 0; i < predicoes.length; i++) {
-    const p = Math.max(0, Math.min(1, predicoes[i]));
-    brierScore += (p - observacoes[i]) ** 2;
+    const pred = predicoes[i] ?? 0;
+    const p = Math.max(0, Math.min(1, pred));
+    brierScore += (p - (observacoes[i] ?? 0)) ** 2;
   }
   brierScore /= predicoes.length;
 
@@ -557,9 +520,7 @@ export async function sensitivityAnalysis(
   const mediaAcertosTeorica = (tamanhoAposta * k) / universo;
 
   // Use most recent nTestes concursos for comparison
-  const historicoParaComparacao = historico
-    ? historico.slice(-nTestes)
-    : null;
+  const historicoParaComparacao = historico ? historico.slice(-nTestes) : null;
 
   // Sorteios aleatórios para comparação (se não houver histórico)
   const sorteiosAleatorios: number[][] = [];
@@ -912,7 +873,7 @@ function calibrarLimiaresMC(
         const variancia = gaps.reduce((a, x) => a + (x - media) ** 2, 0) / gaps.length;
         const acf: number[] = [];
         const maxLag = 10;
-        for (let lag = 1; lag <= 10; lag++) {
+        for (let lag = 1; lag <= maxLag; lag++) {
           let cov = 0;
           for (let i = 0; i < gaps.length - lag; i++) {
             const gi = gaps[i];
@@ -924,7 +885,7 @@ function calibrarLimiaresMC(
           acf.push(corr);
         }
         let q = 0;
-        for (let lag = 1; lag <= 10; lag++) {
+        for (let lag = 1; lag <= maxLag; lag++) {
           const rho = acf[lag - 1] ?? 0;
           q += (rho * rho) / (gaps.length - lag);
         }

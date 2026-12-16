@@ -38,14 +38,21 @@ export function simulatedAnnealingDiversificacao(
   // Estado inicial: greedy (primeiro + mais distantes)
   // A11: escolher seed mais "central" em vez de sempre o primeiro
   // Calcular a dezena mais central (média das dezenas) como seed inicial
-  const candidatoCentral = candidatos.reduce((best, curr, idx) => {
+  const mediaGlobal =
+    candidatos.reduce((sum, c) => sum + c.reduce((a, b) => a + b, 0) / c.length, 0) /
+    candidatos.length;
+  let idxCentral = 0;
+  let melhorDiff = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < candidatos.length; i++) {
+    const curr = candidatos[i]!;
     const media = curr.reduce((a, b) => a + b, 0) / curr.length;
-    const diffBest = Math.abs(best.reduce((a, b) => a + b, 0) / best.length - media);
-    const diffCurr = Math.abs(curr.reduce((a, b) => a + b, 0) / curr.length - media);
-    return diffCurr < diffBest ? curr : best;
-  }, candidatos[0]);
+    const diff = Math.abs(media - mediaGlobal);
+    if (diff < melhorDiff) {
+      melhorDiff = diff;
+      idxCentral = i;
+    }
+  }
 
-  const idxCentral = candidatos.indexOf(candidatoCentral);
   const selecionados: number[] = [idxCentral];
   const disponiveis = new Set(Array.from({ length: n }, (_, i) => i));
   disponiveis.delete(idxCentral);

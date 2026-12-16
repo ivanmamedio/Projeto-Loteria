@@ -69,5 +69,12 @@ export default defineConfig({
     build: {
       cssCodeSplit: false,
     },
+    worker: {
+      format: 'es',
+      plugins: []
+    },
+    optimizeDeps: {
+      exclude: ['@vite-pwa/astro']
+    }
   },
 });

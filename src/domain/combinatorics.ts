@@ -107,7 +107,7 @@ export function fractionToDecimal(num: bigint, den: bigint, precision = 50): str
     const intPart = num / den;
     const rem = num % den;
     if (rem === 0n) {
-      return intPart.toString() + '.' + '0'.repeat(precision);
+      return `${intPart.toString()}.${'0'.repeat(precision)}`;
     }
     const dec = fractionToDecimal(rem, den, precision);
     return intPart.toString() + dec.slice(1);

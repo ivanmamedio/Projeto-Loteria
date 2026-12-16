@@ -13,7 +13,7 @@ export interface PatternContext {
 }
 
 import { fibonacciFromOne } from './fibonacci';
-import { minUniverso, maxUniverso, type ModalidadeId } from './rules';
+import { type ModalidadeId, minUniverso } from './rules';
 
 function zeros(n: number): number[] {
   return new Array(n).fill(0);
@@ -30,16 +30,25 @@ const coocCache = new Map<string, number[][]>();
 const CACHE_MAX_SIZE = 10;
 
 function cacheKey(historico: number[][], universo: number, modalidadeId?: string): string {
-  const h = historico.length + '|' + universo + '|' + (modalidadeId ?? '');
+  const h = `${historico.length}|${universo}|${modalidadeId ?? ''}`;
   return h;
 }
 
-function getCachedPMI(historico: number[][], universo: number, modalidadeId?: string): number[][] | null {
+function getCachedPMI(
+  historico: number[][],
+  universo: number,
+  modalidadeId?: string,
+): number[][] | null {
   const key = cacheKey(historico, universo, modalidadeId);
   return pmiCache.get(key) ?? null;
 }
 
-function setCachedPMI(historico: number[][], universo: number, modalidadeId: string | undefined, value: number[][]): void {
+function setCachedPMI(
+  historico: number[][],
+  universo: number,
+  modalidadeId: string | undefined,
+  value: number[][],
+): void {
   const key = cacheKey(historico, universo, modalidadeId);
   if (pmiCache.size >= CACHE_MAX_SIZE) {
     const firstKey = pmiCache.keys().next().value;
@@ -48,12 +57,21 @@ function setCachedPMI(historico: number[][], universo: number, modalidadeId: str
   pmiCache.set(key, value);
 }
 
-function getCachedCooc(historico: number[][], universo: number, modalidadeId?: string): number[][] | null {
+function getCachedCooc(
+  historico: number[][],
+  universo: number,
+  modalidadeId?: string,
+): number[][] | null {
   const key = cacheKey(historico, universo, modalidadeId);
   return coocCache.get(key) ?? null;
 }
 
-function setCachedCooc(historico: number[][], universo: number, modalidadeId: string | undefined, value: number[][]): void {
+function setCachedCooc(
+  historico: number[][],
+  universo: number,
+  modalidadeId: string | undefined,
+  value: number[][],
+): void {
   const key = cacheKey(historico, universo, modalidadeId);
   if (coocCache.size >= CACHE_MAX_SIZE) {
     const firstKey = coocCache.keys().next().value;
@@ -62,10 +80,14 @@ function setCachedCooc(historico: number[][], universo: number, modalidadeId: st
   coocCache.set(key, value);
 }
 
-export function coocorrenciaMatriz(historico: number[][], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number[][] {
+export function coocorrenciaMatriz(
+  historico: number[][],
+  universo: number,
+  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania',
+): number[][] {
   const cached = getCachedCooc(historico, universo, modalidadeId);
   if (cached) return cached;
-  
+
   const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
@@ -87,10 +109,14 @@ export function coocorrenciaMatriz(historico: number[][], universo: number, moda
   return mat;
 }
 
-export function pmiMatriz(historico: number[][], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number[][] {
+export function pmiMatriz(
+  historico: number[][],
+  universo: number,
+  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania',
+): number[][] {
   const cached = getCachedPMI(historico, universo, modalidadeId);
   if (cached) return cached;
-  
+
   const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
@@ -271,7 +297,11 @@ export function gapsDesvio(dezenas: number[]): number {
   return Math.sqrt(variancia);
 }
 
-export function entropiaCombinacao(dezenas: number[], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number {
+export function entropiaCombinacao(
+  dezenas: number[],
+  universo: number,
+  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania',
+): number {
   const min = minUniv(universo, modalidadeId);
   const numFaixas = Math.max(1, Math.ceil(universo / 10));
   const cont = new Array(numFaixas).fill(0);
@@ -639,21 +669,21 @@ export interface PatternFilterOptions {
 /**
  * Filtro de padrões combinatórios.
  * Verifica se uma combinação tem padrões atípicos (gaps, entropia).
- * 
+ *
  * @param dezenas - Dezenas da combinação a testar
  * @param opcoes - Opções de filtro (gaps histórico, universo, limiares)
  * @returns true se a combinação passa nos filtros, false caso contrário
  */
 export function patternFilter(
   dezenas: number[],
-  opcoes: PatternFilterOptions = { universo: 60 }
+  opcoes: PatternFilterOptions = { universo: 60 },
 ): boolean {
   const universo = opcoes.universo ?? 60;
   const gapsHistorico = opcoes.gapsHistorico ?? [];
   const qui2Limiar = opcoes.qui2Limiar ?? 10;
 
   // 1. Verificar desvio dos gaps (threshold ajustável)
-  // Para k dezenas, max sd/mean = sqrt(k-2). 
+  // Para k dezenas, max sd/mean = sqrt(k-2).
   // Usamos 0.5 * sqrt(k-1) como limiar (mais flexível que 0.95 * sqrt(k-2))
   const k = dezenas.length;
   const sd = gapsDesvio(dezenas);
@@ -672,7 +702,7 @@ export function patternFilter(
     const gapsTeste = gapsDeDezenas(dezenas);
     if (gapsHistorico.length > 0 && gapsTeste.length > 0) {
       const qui2 = quiQuadradoGaps(gapsTeste, gapsHistorico);
-      if (qui2 > limiarQui2) return false;
+      if (qui2 > qui2Limiar) return false;
     }
   }
 

@@ -28,8 +28,14 @@ type ProgressData = {
 };
 
 type GameResult = {
-  dezenas: number[];
+  dezenas: readonly number[];
   meta: { janela: number; taxaAceitacao: number };
+};
+
+type FallbackInfo = {
+  removidos: Array<'E3' | 'E4' | 'calendario'>;
+  motivo: string;
+  profundidade: number;
 };
 
 type GameMeta = {
@@ -46,6 +52,7 @@ type GameMeta = {
   cacheHits: number;
   cacheSize: number;
   fallbackDepth: number;
+  fallback?: FallbackInfo[];
   calibracao?: {
     brierScore: number;
     ece: number;

@@ -100,15 +100,13 @@ export function calculateWeights(
         ? opcoes.fibonacciIntensidade
         : Number(opcoes.fibonacciIntensidade)
       : beta;
-    const pw = patternWeights(
-      {
-        historico: windowed,
-        universo: modalidade.universo,
-        dezenasValidas,
-        k: modalidade.dezenasSorteadas,
-        fibonacciIntensidade: fibIntensidade,
-      },
-    );
+    const pw = patternWeights({
+      historico: windowed,
+      universo: modalidade.universo,
+      dezenasValidas,
+      k: modalidade.dezenasSorteadas,
+      fibonacciIntensidade: fibIntensidade,
+    });
     weights = weights.map((x, i) => x * (pw[i] ?? 1));
   }
 

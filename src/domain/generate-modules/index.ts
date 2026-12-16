@@ -52,6 +52,11 @@ export function generateGames(
     cacheHits: number;
     cacheSize: number;
     fallbackDepth: number;
+    fallback?: Array<{
+      removidos: Array<'E3' | 'E4' | 'calendario'>;
+      motivo: string;
+      profundidade: number;
+    }>;
     calibracao?: {
       brierScore: number;
       ece: number;

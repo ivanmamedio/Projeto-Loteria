@@ -1,18 +1,24 @@
+import { newSeed } from '../domain/rng';
 import {
   MODALIDADES_VALIDAS,
   type ModalidadeId,
   dezenasDoUniverso,
   modalidadePorId,
 } from '../domain/rules';
-import { newSeed } from '../domain/rng';
 import { pad2 } from './format';
 import { addHistory, clearHistory, loadHistory } from './history';
-import { loadData, type LoadResult } from './load-data';
+import { type LoadResult, loadData } from './load-data';
 import { atualizarHeroStats } from './stats-hero';
 
 type GameResult = {
   dezenas: number[];
   meta: { janela: number; taxaAceitacao: number };
+};
+
+type FallbackInfo = {
+  removidos: Array<'E3' | 'E4' | 'calendario'>;
+  motivo: string;
+  profundidade: number;
 };
 
 type GameMeta = {
@@ -29,6 +35,7 @@ type GameMeta = {
   cacheHits: number;
   cacheSize: number;
   fallbackDepth: number;
+  fallback?: FallbackInfo[];
   calibracao?: {
     brierScore: number;
     ece: number;
@@ -40,47 +47,54 @@ type GameMeta = {
 };
 
 // Web Worker para geração
-const worker = new Worker(new URL('../workers/generate.worker.ts', import.meta.url), {
-  type: 'module',
-});
-let workerResolve: ((value: { games: GameResult[]; meta: GameMeta }) => void) | null = null;
-let workerReject: ((reason: Error) => void) | null = null;
+// Use main thread generation (web worker requires additional Vite config)
+// Web worker support can be added later with proper Vite worker plugin
 
-worker.onmessage = (e: MessageEvent) => {
-  const data = e.data;
-  if (data.type === 'progress' && currentProgressCallback) {
-    currentProgressCallback(data.progress);
-  } else if (data.type === 'result' && workerResolve) {
-    workerResolve({ games: data.games, meta: data.meta });
-    workerResolve = null;
-    workerReject = null;
-  } else if (data.type === 'error' && workerReject) {
-    workerReject(new Error(data.message));
-    workerResolve = null;
-    workerReject = null;
-  }
-};
+console.info('[UI] Using main thread for game generation');
 
-worker.onerror = (err) => {
-  if (workerReject) {
-    workerReject(new Error(`Worker error: ${err.message || 'Unknown worker error'}`));
-    workerResolve = null;
-    workerReject = null;
-  }
-};
-
-let currentProgressCallback: ((progress: ProgressData) => void) | null = null;
+// Import generateGames for main thread fallback
+import { generateGames } from '../domain/generate';
+import { mulberry32 } from '../domain/rng';
 
 function generateWithWorker(
   payload: WorkerPayload,
   onProgress?: (progress: ProgressData) => void,
 ): Promise<{ games: GameResult[]; meta: GameMeta }> {
-  return new Promise((resolve, reject) => {
-    workerResolve = resolve;
-    workerReject = reject;
-    currentProgressCallback = onProgress || null;
-    worker.postMessage({ type: 'generate', payload });
-  });
+  return generateOnMainThread(payload, onProgress);
+}
+
+async function generateOnMainThread(
+  payload: WorkerPayload,
+  onProgress?: (progress: ProgressData) => void,
+): Promise<{ games: GameResult[]; meta: GameMeta }> {
+  // Run generation on main thread with progress updates
+  // Use setTimeout to allow UI to update between phases
+  const { modalidade, dezenasMarcadas, opcoes, quantidade, concursos, seed } = payload;
+
+  onProgress?.({ phase: 'weights', progress: 10, message: 'Iniciando...' });
+
+  // Yield to event loop to allow UI update
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const rng = mulberry32(seed);
+  const request = { modalidade, dezenasMarcadas, opcoes: { ...opcoes, concursos } };
+
+  onProgress?.({ phase: 'candidates', progress: 30, message: 'Gerando candidatos...' });
+
+  // Yield to event loop
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  const generatedGames = generateGames(request, quantidade, rng, 0, onProgress);
+
+  onProgress?.({ phase: 'complete', progress: 100, message: 'Concluído' });
+
+  // Transform Game[] to GameResult[]
+  const games: GameResult[] = generatedGames.map((g) => ({
+    dezenas: [...g.dezenas],
+    meta: { janela: generatedGames.meta.janela, taxaAceitacao: generatedGames.meta.taxaAceitacao },
+  }));
+
+  return { games, meta: generatedGames.meta };
 }
 
 type ProgressData = {
@@ -404,7 +418,8 @@ async function executarSorteio(
   try {
     const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
     const dataUrl = `${base}data/${mod}.json`;
-    const loadResult: LoadResult<{ concursos: { dezenas: number[]; data?: string }[] }> = await loadData(dataUrl);
+    const loadResult: LoadResult<{ concursos: { dezenas: number[]; data?: string }[] }> =
+      await loadData(dataUrl);
     if (!loadResult.ok || !loadResult.data) {
       throw new Error(loadResult.error || 'Falha ao carregar dados');
     }
