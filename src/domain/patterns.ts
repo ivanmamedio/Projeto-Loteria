@@ -709,17 +709,6 @@ export function patternFilter(
   return true;
 }
 
-export interface PatternFilterOptions {
-  /** Gaps históricos pré-calculados (evita recálculo por candidato) */
-  gapsHistorico?: number[];
-  /** Universo de dezenas */
-  universo: number;
-  /** ID da modalidade (para minUniverso/maxUniverso corretos) */
-  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania';
-  /** Limiar de qui-quadrado para gaps (default: 10) */
-  qui2Limiar?: number;
-}
-
 /**
  * Extrai todos os gaps (intervalos entre dezenas consecutivas) de um histórico
  */
