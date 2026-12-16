@@ -516,7 +516,7 @@ async function executarSorteio(
     if (!isHero) {
       let metaText = `Janela: ${resultado.meta.janela} concursos · Taxa de aceitação: ${(resultado.meta.taxaAceitacao * 100).toFixed(1)}%`;
       if (resultado.meta.fallback && resultado.meta.fallback.length > 0) {
-        const removidos = resultado.meta.fallback.map((f: any) => f.removido).join(', ');
+        const removidos = resultado.meta.fallback.map((f: any) => f.removidos).join(', ');
         metaText += ` ⚠️ Fallback aplicado: ${removidos} relaxado(s)`;
       }
       meta.textContent = metaText;
