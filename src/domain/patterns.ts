@@ -6,21 +6,26 @@ export interface PatternContext {
   universo: number;
   dezenasValidas: number[];
   k: number;
+  /** ID da modalidade (para usar minUniverso/maxUniverso corretamente) */
+  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania';
   /** Intensidade do bias Fibonacci (0.5=suave, 1=médio, 2=forte). Default: 1 */
   fibonacciIntensidade?: number;
 }
 
 import { fibonacciFromOne } from './fibonacci';
+import { minUniverso, maxUniverso, type ModalidadeId } from './rules';
 
 function zeros(n: number): number[] {
   return new Array(n).fill(0);
 }
-function minUniv(universo: number): number {
-  return universo === 100 ? 0 : 1;
+function minUniv(universo: number, modalidadeId?: ModalidadeId): number {
+  // Se modalidadeId não for fornecido, inferir por heurística (legacy)
+  if (!modalidadeId) return universo === 100 ? 0 : 1;
+  return minUniverso(modalidadeId);
 }
 
-export function coocorrenciaMatriz(historico: number[][], universo: number): number[][] {
-  const min = minUniv(universo);
+export function coocorrenciaMatriz(historico: number[][], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number[][] {
+  const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
   const mat = Array.from({ length: M }, () => zeros(M));
@@ -40,8 +45,8 @@ export function coocorrenciaMatriz(historico: number[][], universo: number): num
   return mat;
 }
 
-export function pmiMatriz(historico: number[][], universo: number): number[][] {
-  const min = minUniv(universo);
+export function pmiMatriz(historico: number[][], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number[][] {
+  const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
   const N = historico.length || 1;
@@ -107,10 +112,10 @@ function normalizeWeights(weights: number[]): number[] {
 }
 
 export function coocorrenciaPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas } = ctx;
-  const min = minUniv(universo);
+  const { historico, universo, dezenasValidas, modalidadeId } = ctx;
+  const min = minUniv(universo, modalidadeId);
   const offset = min;
-  const mat = pmiMatriz(historico, universo);
+  const mat = pmiMatriz(historico, universo, modalidadeId);
   const pesos = dezenasValidas.map((d) => {
     const idx = d - offset;
     const row = mat[idx];
@@ -122,14 +127,14 @@ export function coocorrenciaPesos(ctx: PatternContext): number[] {
 }
 
 export function slidingWindowPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas } = ctx;
+  const { historico, universo, dezenasValidas, modalidadeId } = ctx;
   if (historico.length < 2) return dezenasValidas.map(() => 1);
   const janela = Math.max(5, Math.floor(historico.length * 0.2));
   const recente = historico.slice(-janela);
   const antigo = historico.slice(0, Math.max(1, historico.length - janela));
   const freqRecente = frequenciaLocal(recente, universo);
   const freqAntiga = frequenciaLocal(antigo, universo);
-  const min = minUniv(universo);
+  const min = minUniv(universo, modalidadeId);
   const offset = min;
   const pesos = dezenasValidas.map((d) => {
     const idx = d - offset;
@@ -142,14 +147,14 @@ export function slidingWindowPesos(ctx: PatternContext): number[] {
 }
 
 export function energiaPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas } = ctx;
-  const min = minUniv(universo);
+  const { historico, universo, dezenasValidas, modalidadeId } = ctx;
+  const min = minUniv(universo, modalidadeId);
   const offset = min;
   const M = universo;
   const freq = frequenciaLocal(historico, universo);
   const total = freq.reduce((a, b) => a + b, 0) || 1;
   // Acoplamento J a partir de PMI (Hamiltoniano H = sum J_ij s_i s_j)
-  const J = pmiMatriz(historico, universo);
+  const J = pmiMatriz(historico, universo, modalidadeId);
   const atrasos = dezenasValidas.map((d) => {
     let ultimo = -1;
     for (let i = 0; i < historico.length; i++) {
@@ -179,13 +184,13 @@ export function energiaPesos(ctx: PatternContext): number[] {
 }
 
 export function markovPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas } = ctx;
+  const { historico, universo, dezenasValidas, modalidadeId } = ctx;
   if (historico.length < 2) return dezenasValidas.map(() => 1);
   const ultimo = historico[historico.length - 1] ?? [];
   const paresUltimo = ultimo.filter((d) => d % 2 === 0).length;
   const transicao = new Array(universo).fill(0);
   let totalTrans = 0;
-  const min = minUniv(universo);
+  const min = minUniv(universo, modalidadeId);
   const offset = min;
   for (let i = 0; i < historico.length - 1; i++) {
     const atual = historico[i] ?? [];
@@ -220,8 +225,8 @@ export function gapsDesvio(dezenas: number[]): number {
   return Math.sqrt(variancia);
 }
 
-export function entropiaCombinacao(dezenas: number[], universo: number): number {
-  const min = minUniv(universo);
+export function entropiaCombinacao(dezenas: number[], universo: number, modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania'): number {
+  const min = minUniv(universo, modalidadeId);
   const numFaixas = Math.max(1, Math.ceil(universo / 10));
   const cont = new Array(numFaixas).fill(0);
   for (const d of dezenas) {
@@ -616,6 +621,8 @@ export interface PatternFilterOptions {
   gapsHistorico?: number[];
   /** Universo de dezenas */
   universo: number;
+  /** ID da modalidade (para minUniverso/maxUniverso corretos) */
+  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania';
   /** Limiar de qui-quadrado para gaps (default: 10) */
   qui2Limiar?: number;
 }
@@ -647,7 +654,7 @@ export function patternFilter(
   if (mediaGap > 0 && sd / mediaGap > limiarSdMean) return false;
 
   // 2. Entropia por faixas (F12) - mantém
-  const H = entropiaCombinacao(dezenas, universo);
+  const H = entropiaCombinacao(dezenas, universo, opcoes.modalidadeId);
   const maxH = Math.log2(Math.max(2, Math.ceil(universo / 10)));
   if (H < maxH * 0.15) return false;
 
@@ -668,6 +675,8 @@ export interface PatternFilterOptions {
   gapsHistorico?: number[];
   /** Universo de dezenas */
   universo: number;
+  /** ID da modalidade (para minUniverso/maxUniverso corretos) */
+  modalidadeId?: 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania';
   /** Limiar de qui-quadrado para gaps (default: 10) */
   qui2Limiar?: number;
 }

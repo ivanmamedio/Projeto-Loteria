@@ -39,7 +39,7 @@ export function createFilterChecker(
     // Fórmula: Math.ceil(k / numFaixas) + Math.ceil(Math.sqrt(k / numFaixas))
 
     // Filtros de padrões (gaps/entropia) aplicados no back quando filtros ativos
-    if (filtrosAtivos && !patternFilter(dezenas, { universo: modalidade.universo, gapsHistorico })) return false;
+    if (filtrosAtivos && !patternFilter(dezenas, { universo: modalidade.universo, gapsHistorico, modalidadeId: modalidade.id })) return false;
 
     return true;
   };
