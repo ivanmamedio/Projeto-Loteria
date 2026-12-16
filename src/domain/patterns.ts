@@ -611,45 +611,71 @@ export function lempelZivComplexity(seq: number[]): number {
   return c / n;
 }
 
+export interface PatternFilterOptions {
+  /** Gaps históricos pré-calculados (evita recálculo por candidato) */
+  gapsHistorico?: number[];
+  /** Universo de dezenas */
+  universo: number;
+  /** Limiar de qui-quadrado para gaps (default: 10) */
+  qui2Limiar?: number;
+}
+
+/**
+ * Filtro de padrões combinatórios.
+ * Verifica se uma combinação tem padrões atípicos (gaps, entropia).
+ * 
+ * @param dezenas - Dezenas da combinação a testar
+ * @param opcoes - Opções de filtro (gaps histórico, universo, limiares)
+ * @returns true se a combinação passa nos filtros, false caso contrário
+ */
 export function patternFilter(
   dezenas: number[],
-  universo: number,
-  historico?: number[][],
+  opcoes: PatternFilterOptions = { universo: 60 }
 ): boolean {
-  // 1. Verificar desvio dos gaps (sd/mean impossível > 3 para k <= 11)
-  // Máximo teórico de sd/mean para gaps de k dezenas é sqrt(k-2) < 3 para k <= 11
+  const universo = opcoes.universo ?? 60;
+  const gapsHistorico = opcoes.gapsHistorico ?? [];
+  const qui2Limiar = opcoes.qui2Limiar ?? 10;
+
+  // 1. Verificar desvio dos gaps (threshold ajustável)
+  // Para k dezenas, max sd/mean = sqrt(k-2). 
+  // Usamos 0.5 * sqrt(k-1) como limiar (mais flexível que 0.95 * sqrt(k-2))
+  const k = dezenas.length;
   const sd = gapsDesvio(dezenas);
   const mediaGap =
     dezenas.length > 1 ? (Math.max(...dezenas) - Math.min(...dezenas)) / (dezenas.length - 1) : 1;
-  if (mediaGap > 0 && sd / mediaGap > Math.sqrt(dezenas.length - 2) * 0.95) return false;
+  const limiarSdMean = Math.max(0.5, Math.sqrt(Math.max(1, k - 1)) * 0.5);
+  if (mediaGap > 0 && sd / mediaGap > limiarSdMean) return false;
 
   // 2. Entropia por faixas (F12) - mantém
   const H = entropiaCombinacao(dezenas, universo);
   const maxH = Math.log2(Math.max(2, Math.ceil(universo / 10)));
   if (H < maxH * 0.15) return false;
 
-  // 3. Tipicidade via Lempel-Ziv REMOVIDA - era quebrada:
-  // - Binarizava lista ORDENADA pela mediana -> sempre 000...111 -> complexidade constante
-  // - Recalculava para TODO histórico a cada candidato (O(candidatos * janela))
-  // - sdh = 0 caía no fallback 0.05
-  // Substituído por: verificar se padrão de gaps é atípico via qui-quadrado
-  if (historico && historico.length > 20) {
-    const gapsObservados = gapsDeHistorico(historico);
+  // 3. Padrão de gaps via qui-quadrado (usando gaps histórico pré-calculado)
+  if (gapsHistorico && gapsHistorico.length > 20) {
     const gapsTeste = gapsDeDezenas(dezenas);
-    if (gapsObservados.length > 0 && gapsTeste.length > 0) {
-      const qui2 = quiQuadradoGaps(gapsTeste, gapsObservados);
-      // p < 0.01 -> padrão atípico
-      if (qui2 > 10) return false; // limiar conservador
+    if (gapsHistorico.length > 0 && gapsTeste.length > 0) {
+      const qui2 = quiQuadradoGaps(gapsTeste, gapsHistorico);
+      if (qui2 > limiarQui2) return false;
     }
   }
 
   return true;
 }
 
+export interface PatternFilterOptions {
+  /** Gaps históricos pré-calculados (evita recálculo por candidato) */
+  gapsHistorico?: number[];
+  /** Universo de dezenas */
+  universo: number;
+  /** Limiar de qui-quadrado para gaps (default: 10) */
+  qui2Limiar?: number;
+}
+
 /**
  * Extrai todos os gaps (intervalos entre dezenas consecutivas) de um histórico
  */
-function gapsDeHistorico(historico: number[][]): number[] {
+export function gapsDeHistorico(historico: number[][]): number[] {
   const gaps: number[] = [];
   for (const sorteio of historico) {
     const sorted = [...sorteio].sort((a, b) => a - b);

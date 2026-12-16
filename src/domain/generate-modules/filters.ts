@@ -4,6 +4,7 @@
 
 import { evitaPadraoCalendario, filtrosEquilibrio, verificaFiltros } from '../filters';
 import { patternFilter } from '../patterns';
+import { gapsDeHistorico } from '../patterns';
 import type { ModalidadeRegras } from '../rules';
 
 export interface FilterCheckResult {
@@ -20,6 +21,9 @@ export function createFilterChecker(
   evitaCal: boolean,
   windowed: number[][],
 ) {
+  // Pré-calcular gaps históricos para evitar recálculo por candidato
+  const gapsHistorico = windowed.length > 0 ? gapsDeHistorico(windowed) : [];
+
   return function passaFiltros(dezenas: number[]): boolean {
     // Calendário é avaliado independentemente de E3 (exceto Lotofácil e Lotomania onde universo ≤ 31)
     const universo = modalidade.universo;
@@ -35,7 +39,7 @@ export function createFilterChecker(
     // Fórmula: Math.ceil(k / numFaixas) + Math.ceil(Math.sqrt(k / numFaixas))
 
     // Filtros de padrões (gaps/entropia) aplicados no back quando filtros ativos
-    if (filtrosAtivos && !patternFilter(dezenas, modalidade.universo, windowed)) return false;
+    if (filtrosAtivos && !patternFilter(dezenas, { universo: modalidade.universo, gapsHistorico })) return false;
 
     return true;
   };
