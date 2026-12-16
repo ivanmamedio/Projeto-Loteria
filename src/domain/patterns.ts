@@ -625,43 +625,6 @@ function aprenderPesosBMA(ctx: PatternContext, fatores: number[][]): number[] {
   return expLL.map((v) => v / sumExp);
 }
 
-export function lempelZivComplexity(seq: number[]): number {
-  if (seq.length === 0) return 0;
-  // binariza por mediana
-  const sorted = [...seq].sort((a, b) => a - b);
-  const med = sorted[Math.floor(sorted.length / 2)] ?? 0;
-  const s = seq.map((x) => (x >= med ? '1' : '0')).join('');
-  const n = s.length;
-  let i = 0;
-  let c = 1;
-  let k = 1;
-  while (true) {
-    if (i + k > n) {
-      c++;
-      break;
-    }
-    const sub = s.slice(i, i + k);
-    const prev = s.slice(0, i + k - 1);
-    if (prev.indexOf(sub) !== -1) {
-      k++;
-      if (k > n - i) {
-        c++;
-        break;
-      }
-    } else {
-      c++;
-      i += k;
-      if (i >= n) break;
-      k = 1;
-    }
-    if (i + k > n && k === 1) {
-      c++;
-      break;
-    }
-  }
-  return c / n;
-}
-
 export interface PatternFilterOptions {
   /** Gaps históricos pré-calculados (evita recálculo por candidato) */
   gapsHistorico?: number[];
