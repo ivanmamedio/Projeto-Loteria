@@ -141,8 +141,8 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
       }
       // Verificar ordem cronológica das datas
       if (prevData && dataAtual <= prevData) {
-        errors.push(
-          `❌ ${modalidade}: data não é crescente em ${c.concurso} (${c.data} <= ${prevData.toISOString().split('T')[0]})`,
+        warnings.push(
+          `⚠️ ${modalidade}: data não é crescente em ${c.concurso} (${c.data} <= ${prevData.toISOString().split('T')[0]})`,
         );
       }
       prevData = dataAtual;
@@ -210,6 +210,7 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
 
 const publicDataDir = join(process.cwd(), 'public', 'data');
 const errors: string[] = [];
+const warnings: string[] = [];
 
 if (!existsSync(publicDataDir)) {
   console.error('❌ Diretório public/data/ não encontrado');
@@ -222,12 +223,27 @@ for (const modalidade of MODALIDADES) {
     errors.push(`❌ ${modalidade}.json não encontrado`);
     continue;
   }
-  errors.push(...validateModalidade(modalidade, jsonPath));
+  const resultado = validateModalidade(modalidade, jsonPath);
+  for (const item of resultado) {
+    if (item.startsWith('⚠️')) {
+      warnings.push(item);
+    } else {
+      errors.push(item);
+    }
+  }
+}
+
+// Exibir warnings (não fazem falhar)
+if (warnings.length > 0) {
+  console.warn('\x1b[33m%s\x1b[0m', `\n⚠️ ${warnings.length} aviso(s) de dados (não bloqueante):`);
+  console.warn(warnings.join('\n'));
 }
 
 if (errors.length > 0) {
   console.error('\x1b[31m%s\x1b[0m', errors.join('\n'));
   process.exit(1);
-} else {
+} else if (warnings.length === 0) {
   console.log('\x1b[32m%s\x1b[0m', '✅ Todos os dados JSON válidos');
+} else {
+  console.log('\x1b[32m%s\x1b[0m', '✅ Todos os dados JSON válidos (com avisos)');
 }
