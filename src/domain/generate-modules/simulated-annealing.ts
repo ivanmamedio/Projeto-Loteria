@@ -21,6 +21,9 @@ export function simulatedAnnealingDiversificacao(
   };
 
   // Função objetivo: minimizar o overlap máximo (maximin distance)
+  // Quando todos os jogos têm o mesmo tamanho k, a distância de Hamming entre dois jogos
+  // equivale a k − sobreposição. Minimizar o overlap máximo é equivalente a maximizar
+  // a distância mínima de Hamming.
   const energia = (selecionados: number[][]): number => {
     let maxOverlap = 0;
     let somaOverlap = 0;
