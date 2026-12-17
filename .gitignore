@@ -29,6 +29,9 @@ yarn-error.log*
 # Test coverage
 coverage/
 
+# Astro generated
+.astro/
+
 # Playwright
 playwright-report/
 test-results/
