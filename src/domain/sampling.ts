@@ -115,13 +115,21 @@ export function sampleWeighted(
 
   for (let i = 0; i < n; i++) {
     const peso = weights[i] ?? 1;
-    if (peso <= 0) continue; // Peso inválido = probabilidade zero
+    // Peso inválido (0, negativo, NaN) = probabilidade zero -> pula
+    if (!(peso > 0)) continue;
     const dezena = pool[i];
     if (dezena === undefined) continue;
     const u = safeRng(rng);
     const key = -Math.log(u) / peso; // Distribuição exponencial com rate = w
 
     items.push({ n: dezena, key });
+  }
+
+  // Se não temos itens válidos suficientes, lançar erro em vez de retornar silenciosamente com menos
+  if (items.length < k) {
+    throw new Error(
+      `sampleWeighted: apenas ${items.length} dezenas com peso válido, mas k=${k} solicitado`,
+    );
   }
 
   // Ordenar por key (menor primeiro = maior peso primeiro)
