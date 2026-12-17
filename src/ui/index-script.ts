@@ -455,8 +455,9 @@ async function executarSorteio(
   };
 
   try {
-    const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
-    const dataUrl = `${base}data/${mod}.json`;
+    // Carregar dados: caminho absoluto relativo funciona tanto no preview
+    // local (raiz) quanto em produção (subpasta /Projeto-Loteria/)
+    const dataUrl = `/data/${mod}.json`;
     const loadResult: LoadResult<{ concursos: { dezenas: number[]; data?: string }[] }> =
       await loadData(dataUrl);
     if (!loadResult.ok || !loadResult.data) {

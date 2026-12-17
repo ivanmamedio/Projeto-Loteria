@@ -1,7 +1,8 @@
 ---
 // Layout base do site — Jogo na Hora
 import '../styles/global.css';
-const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
+const baseRaw = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+const base = baseRaw || '/';
 const modalidade = Astro.props.modalidade || 'mega-sena';
 ---
 
@@ -18,7 +19,7 @@ const modalidade = Astro.props.modalidade || 'mega-sena';
       default-src 'self';
       script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net;
       style-src 'self' 'unsafe-inline';
-      font-src 'self';
+      font-src 'self' data:;
       img-src 'self' data: https:;
       connect-src 'self' https://ivanmamedio.github.io;
       worker-src 'self' blob:;
@@ -58,8 +59,7 @@ const modalidade = Astro.props.modalidade || 'mega-sena';
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          const base = import.meta.env.BASE_URL || '/';
-          const swUrl = new URL('registerSW.js', base).href;
+          const swUrl = new URL('./registerSW.js', window.location.href).href;
           navigator.serviceWorker.register(swUrl)
             .then((registration) => {
               console.log('[SW] Registrado com escopo:', registration.scope);
