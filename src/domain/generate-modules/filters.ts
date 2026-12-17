@@ -25,9 +25,9 @@ export function createFilterChecker(
   const gapsHistorico = windowed.length > 0 ? gapsDeHistorico(windowed) : [];
 
   return function passaFiltros(dezenas: number[]): boolean {
-    // Calendário é avaliado independentemente de E3 (exceto Lotofácil e Lotomania onde universo ≤ 31)
+    // Calendário é avaliado independentemente de E3 (exceto Lotofácil e Lotomania onde não faz sentido)
     const universo = modalidade.universo;
-    if (evitaCal && universo > 31 && !evitaPadraoCalendario(dezenas)) return false;
+    if (evitaCal && universo > 31 && modalidade.id !== 'lotomania' && !evitaPadraoCalendario(dezenas)) return false;
 
     if (!filtrosAtivos) return true;
 
