@@ -2,7 +2,7 @@
 // Layout base do site — Jogo na Hora
 import '../styles/global.css';
 const baseRaw = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-const base = baseRaw || '/';
+const base = baseRaw ? `${baseRaw}/` : '/';
 const modalidade = Astro.props.modalidade || 'mega-sena';
 ---
 
