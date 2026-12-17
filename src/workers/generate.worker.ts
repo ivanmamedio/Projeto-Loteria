@@ -62,11 +62,16 @@ type GameMeta = {
   };
 };
 
+const isDev = import.meta.env.DEV;
+const log = (msg: string, data?: unknown) => {
+  if (isDev) console.log(msg, data);
+};
+
 self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
   if (e.data.type === 'generate') {
     const { modalidade, dezenasMarcadas, opcoes, quantidade, concursos, seed } = e.data.payload;
 
-    console.log('[Worker] Iniciando geração', {
+    log('[Worker] Iniciando geração', {
       modalidade,
       quantidade,
       opcoes,
@@ -84,7 +89,7 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         opcoes.concursos = concursos;
       }
 
-      console.log('[Worker] Chamando generateGames', { modalidade, quantidade, opcoes });
+      log('[Worker] Chamando generateGames', { modalidade, quantidade, opcoes });
 
       const resultado = generateGames(
         { modalidade, dezenasMarcadas, opcoes },
@@ -92,12 +97,12 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         seed,
         0,
         (progress: ProgressData) => {
-          console.log('[Worker] Progresso:', progress);
+          log('[Worker] Progresso:', progress);
           self.postMessage({ type: 'progress', progress } as WorkerResponse);
         },
       );
 
-      console.log('[Worker] Geração concluída', {
+      log('[Worker] Geração concluída', {
         jogosGerados: resultado.games?.length,
         jogosGeradosArray: resultado.games?.map((g) => g.dezenas.length),
       });
