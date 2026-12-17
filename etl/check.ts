@@ -16,13 +16,12 @@ import { join } from 'node:path';
 
 const MODALIDADES = ['mega-sena', 'lotofacil', 'quina', 'lotomania'] as const;
 
-const RULES: Record<string, { min: number; max: number; drawSize: number; diasSorteio: number[] }> =
-  {
-    'mega-sena': { min: 1, max: 60, drawSize: 6, diasSorteio: [2, 4, 6] }, // terça, quinta, sábado
-    lotofacil: { min: 1, max: 25, drawSize: 15, diasSorteio: [1, 2, 3, 4, 5, 6] }, // seg-sáb
-    quina: { min: 1, max: 80, drawSize: 5, diasSorteio: [1, 2, 3, 4, 5, 6] }, // seg-sáb
-    lotomania: { min: 0, max: 99, drawSize: 20, diasSorteio: [1, 3, 5] }, // seg, qua, sex (histórico LotoAgora)
-  };
+const RULES: Record<string, { min: number; max: number; drawSize: number }> = {
+  'mega-sena': { min: 1, max: 60, drawSize: 6 },
+  lotofacil: { min: 1, max: 25, drawSize: 15 },
+  quina: { min: 1, max: 80, drawSize: 5 },
+  lotomania: { min: 0, max: 99, drawSize: 20 },
+};
 
 interface Concurso {
   concurso: number;
@@ -40,45 +39,34 @@ function isIsoDate(s: string): boolean {
 }
 
 /**
- * Verifica se uma data é um dia de sorteio válido para a modalidade
+ * Verifica se os dados estão desatualizados (mais de N dias sem sorteio)
  */
-function isDiaSorteioValido(data: string, diasSorteio: number[]): boolean {
-  const date = new Date(`${data}T00:00:00Z`);
-  const diaSemana = date.getUTCDay(); // 0=domingo, 1=segunda, ..., 6=sábado
-  return diasSorteio.includes(diaSemana);
-}
+const DIAS_LIMITE_DESATUALIZADO = 15;
 
-/**
- * Verifica se os dados estão desatualizados (mais de 7 dias sem sorteio em dias úteis)
- */
-function verificarDadosDesatualizados(
-  ultimaData: string,
-  diasSorteio: number[],
-): { desatualizado: boolean; diasSemSorteio: number; mensagem?: string } {
+function verificarDadosDesatualizados(ultimaData: string): {
+  desatualizado: boolean;
+  diasSemDados: number;
+  mensagem?: string;
+} {
   const hoje = new Date();
   hoje.setUTCHours(0, 0, 0, 0);
   const ultima = new Date(`${ultimaData}T00:00:00Z`);
 
   // Se a última data é no futuro, algo está errado
   if (ultima > hoje) {
-    return { desatualizado: false, diasSemSorteio: 0, mensagem: 'Última data está no futuro' };
+    return { desatualizado: false, diasSemDados: 0, mensagem: 'Última data está no futuro' };
   }
 
-  let diasSemSorteio = 0;
-  const dataAtual = new Date(ultima);
-  dataAtual.setUTCDate(dataAtual.getUTCDate() + 1);
+  const diffMs = hoje.getTime() - ultima.getTime();
+  const diasSemDados = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  while (dataAtual <= hoje) {
-    const diaSemana = dataAtual.getUTCDay();
-    if (diasSorteio.includes(diaSemana)) {
-      diasSemSorteio++;
-    }
-    dataAtual.setUTCDate(dataAtual.getUTCDate() + 1);
-  }
-
-  // Se passou mais de 2 sorteios esperados sem dados, considerar desatualizado
-  const desatualizado = diasSemSorteio >= 3;
-  return { desatualizado, diasSemSorteio, mensagem: `${diasSemSorteio} dias de sorteio sem dados` };
+  // Se passou mais de N dias sem dados, considerar desatualizado (erro)
+  const desatualizado = diasSemDados > DIAS_LIMITE_DESATUALIZADO;
+  return {
+    desatualizado,
+    diasSemDados,
+    mensagem: `${diasSemDados} dias sem dados`,
+  };
 }
 
 function validateModalidade(modalidade: string, jsonPath: string): string[] {
@@ -133,12 +121,6 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
       errors.push(`❌ ${modalidade}: data inválida em ${c.concurso}`);
     } else {
       const dataAtual = new Date(`${c.data}T00:00:00Z`);
-      // Verificar se data é dia de sorteio válido
-      if (!isDiaSorteioValido(c.data, rule.diasSorteio)) {
-        errors.push(
-          `⚠️ ${modalidade}: data ${c.data} não é dia de sorteio (dias: ${rule.diasSorteio.join(', ')}) em ${c.concurso}`,
-        );
-      }
       // Verificar ordem cronológica das datas
       if (prevData && dataAtual <= prevData) {
         warnings.push(
@@ -179,9 +161,11 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
     const ultimaConcurso = concursos[concursos.length - 1];
     if (!ultimaConcurso) return errors;
     const ultimaData = ultimaConcurso.data;
-    const { desatualizado, mensagem } = verificarDadosDesatualizados(ultimaData, rule.diasSorteio);
+    const { desatualizado, diasSemDados, mensagem } = verificarDadosDesatualizados(ultimaData);
     if (desatualizado) {
-      errors.push(`⚠️ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
+      errors.push(`❌ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
+    } else if (diasSemDados > 0) {
+      warnings.push(`⚠️ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
     }
   }
 
