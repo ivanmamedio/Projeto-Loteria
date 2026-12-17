@@ -37,7 +37,7 @@
     "@vite-pwa/astro": "^2.0.5",
     "@vitest/coverage-v8": "^5.1.2",
     "astro": "^5.15.9",
-    "lychee": "^0.1.0",
+    "lychee": "^0.2.12",
     "papaparse": "^5.0.0",
     "rolldown": "^1.5.1",
     "sharp": "^0.35.5",
