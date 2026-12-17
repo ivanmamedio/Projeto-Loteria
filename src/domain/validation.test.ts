@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { 
-  gerarRelatorioValidacao, 
-  runsTest, 
-  autocorrelacaoAtrasos, 
-  ksTest, 
-  bootstrapCI, 
-  calibrationTest 
-} from './src/domain/validation';
-import { mulberry32 } from './src/domain/rng';
+import { mulberry32 } from './rng';
+import {
+  autocorrelacaoAtrasos,
+  bootstrapCI,
+  calibrationTest,
+  gerarRelatorioValidacao,
+  ksTest,
+  runsTest,
+} from './validation';
 
 describe('Validation — Detecção honesta de ilusões', () => {
   // Gerar histórico sintético ALEATÓRIO com seed fixa (reprodutível, sem flakiness)
@@ -39,7 +39,7 @@ describe('Validation — Detecção honesta de ilusões', () => {
 
   it('ksTest: gaps seguem Geométrica -> compativel (com amostra maior)', () => {
     const p = 15 / 25;
-    const cdf = (x: number) => 1 - Math.pow(1 - p, x + 1);
+    const cdf = (x: number) => 1 - (1 - p) ** (x + 1);
     // Gaps sintéticos de Geométrica(p) - amostra maior
     const gaps: number[] = [];
     for (let i = 0; i < 500; i++) {
@@ -58,14 +58,16 @@ describe('Validation — Detecção honesta de ilusões', () => {
   it('bootstrapCI: IC contém média verdadeira', () => {
     const dados = [5, 3, 7, 2, 8, 4, 6, 3, 9, 2, 5, 4, 6, 3, 7];
     const mediaReal = dados.reduce((a, b) => a + b, 0) / dados.length;
-    const r = bootstrapCI(dados, arr => arr.reduce((a, b) => a + b, 0) / arr.length, 1000);
+    const r = bootstrapCI(dados, (arr) => arr.reduce((a, b) => a + b, 0) / arr.length, 1000);
     expect(r.ic95[0]).toBeLessThanOrEqual(mediaReal);
     expect(r.ic95[1]).toBeGreaterThanOrEqual(mediaReal);
   });
 
   it('calibrationTest: predições bem calibradas -> bem-calibrado', () => {
     const pred = Array(1000).fill(0.6);
-    const obs = Array(1000).fill(0).map(() => Math.random() < 0.6 ? 1 : 0);
+    const obs = Array(1000)
+      .fill(0)
+      .map(() => (Math.random() < 0.6 ? 1 : 0));
     const r = calibrationTest(pred, obs);
     // Nova implementação: ECE bem calibrado
     expect(r.interpretacao).toBe('bem-calibrado');
@@ -82,7 +84,6 @@ describe('Validation — Detecção honesta de ilusões', () => {
   });
 
   // Histórico com PADRÃO ARTIFICIAL FORTE - Clustering temporal
-  const rngTest = mulberry32(42); // seed fixa para reprodutibilidade
   const histComClustering: number[][] = [];
   for (let i = 0; i < 200; i++) {
     const sorteio: number[] = [];
