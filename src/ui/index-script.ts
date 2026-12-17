@@ -168,6 +168,15 @@ function setModalidadeHero(mod: string): void {
     }
   }
 
+  // A10: "Evitar padrão de calendário" só se aplica a Mega-Sena e Quina
+  const aplicaCalendario = mod === 'mega-sena' || mod === 'quina';
+  if (evitaCal) {
+    evitaCal.disabled = !aplicaCalendario;
+    if (!aplicaCalendario) evitaCal.checked = false;
+    evitaCal.nextElementSibling?.classList.toggle('opacity-50', !aplicaCalendario);
+    evitaCal.nextElementSibling?.classList.toggle('cursor-not-allowed', !aplicaCalendario);
+  }
+
   // Re-renderizar grade
   renderizarGrade();
   atualizarBotao();
@@ -556,8 +565,13 @@ async function executarSorteio(
     if (!isHero) {
       let metaText = `Janela: ${resultado.meta.janela} concursos · Taxa de aceitação: ${(resultado.meta.taxaAceitacao * 100).toFixed(1)}%`;
       if (resultado.meta.fallback && resultado.meta.fallback.length > 0) {
-        const removidos = resultado.meta.fallback.map((f: FallbackInfo) => f.removidos).join(', ');
-        metaText += ` ⚠️ Fallback aplicado: ${removidos} relaxado(s)`;
+        const detalhes = resultado.meta.fallback
+          .map((f: FallbackInfo) => `${f.removidos.join(', ')} (${f.motivo})`)
+          .join('; ');
+        const ativas = resultado.meta.estrategiasAtivas?.length
+          ? ` | Estratégias ativas: ${resultado.meta.estrategiasAtivas.join(', ')}`
+          : '';
+        metaText += ` ⚠️ Fallback: ${detalhes}${ativas}`;
       }
       meta.textContent = metaText;
 
