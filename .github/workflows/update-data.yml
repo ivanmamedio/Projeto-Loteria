@@ -2,39 +2,39 @@ name: Atualizar Dados das Loterias
 
 on:
   schedule:
-    # Executa às 22h BRT (01h UTC) de segunda a sábado
-    # BRT = UTC-3, então 22h BRT = 01h UTC no dia seguinte
-    # Dias 1-6 = Seg-Sáb às 01h UTC = 22h BRT do dia anterior
-    - cron: '0 1 * * 1-6'  # Seg-Sáb às 01h UTC = 22h BRT do dia anterior
-  workflow_dispatch:  # Permite execução manual
+    # 22h BRT (01h UTC) todas as noites: cobre qualquer dia de sorteio, inclusive domingo.
+    - cron: '0 1 * * *'
+    # Segunda tentativa às 03h BRT (06h UTC), caso a fonte demore a publicar.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
     inputs:
       force:
-        description: 'Forçar atualização mesmo se não houver novos dados'
+        description: 'Forçar importação e publicação mesmo sem mudança nos CSVs'
         required: false
-        default: 'false'
+        default: false
         type: boolean
 
 permissions:
-  contents: write  # Necessário para commit e push
-  issues: write    # Necessário para criar issue em caso de falha
-  actions: write   # Necessário para disparar workflow deploy
+  contents: write   # commit e push dos dados
+  issues: write     # abrir issue em caso de falha
+  actions: write    # disparar o workflow de deploy
 
 concurrency:
   group: update-data
   cancel-in-progress: false
+
+env:
+  FORCE: ${{ github.event.inputs.force == 'true' }}
 
 jobs:
   update-data:
     name: Baixar, validar e publicar dados
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    
+
     steps:
-      - name: Checkout do repositório
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fetch-depth: 0  # Necessário para comparar diffs
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -45,191 +45,122 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
-      - name: Garantir labels para issues
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const labels = ['data-update-failure', 'data-validation-failure', 'automated'];
-            for (const label of labels) {
-              try {
-                await github.rest.issues.createLabel({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  name: label,
-                  color: label === 'automated' ? '0e8a16' : 'd73a4a',
-                  description: label === 'automated' ? 'Tarefa automatizada' : 'Falha em processo automatizado'
-                });
-              } catch (e) {
-                // Label já existe, ignorar
-              }
-            }
-
       - name: Baixar CSVs atualizados
         id: download
         run: |
-          echo "📥 Baixando CSVs do LotoAgora..."
           if npm run data:download; then
-            echo "success=true" >> $GITHUB_OUTPUT
+            echo "success=true" >> "$GITHUB_OUTPUT"
           else
-            echo "success=false" >> $GITHUB_OUTPUT
+            echo "success=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verificar se houve mudanças nos CSVs
-        id: check-changes
+      - name: Verificar mudanças nos CSVs
+        id: csv
         if: steps.download.outputs.success == 'true'
         run: |
-          echo "🔍 Verificando mudanças nos arquivos CSV..."
-          if git status --porcelain data/raw/ | grep -q '^'; then
-            echo "changed=true" >> $GITHUB_OUTPUT
-            echo "Mudanças detectadas nos CSVs:"
-            git status --porcelain data/raw/
+          # git status --porcelain também enxerga arquivos novos (não rastreados)
+          if [ -n "$(git status --porcelain data/raw/)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --short data/raw/
           else
-            echo "changed=false" >> $GITHUB_OUTPUT
-            echo "Nenhuma mudança detectada nos CSVs."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nenhuma mudança nos CSVs."
           fi
 
       - name: Processar ETL (CSV → JSON)
         id: import
-        if: steps.check-changes.outputs.changed == 'true' || github.event.inputs.force == 'true'
-        run: |
-          echo "⚙️ Processando ETL..."
-          npm run data:import
-          
-          # Extrair data mais recente e total de concursos para o commit
-          LATEST_DATE=$(grep -o '"updatedAt": "[^"]*"' public/data/*.json | head -1 | cut -d'"' -f4)
-          TOTAL_CONCURSOS=$(jq -s 'map(.concursos | length) | add' public/data/*.json)
-          
-          echo "latest-date=$LATEST_DATE" >> $GITHUB_OUTPUT
-          echo "total-concursos=$TOTAL_CONCURSOS" >> $GITHUB_OUTPUT
+        if: steps.csv.outputs.changed == 'true' || env.FORCE == 'true'
+        run: npm run data:import
 
       - name: Validar dados JSON
         id: validate
-        if: steps.check-changes.outputs.changed == 'true' || github.event.inputs.force == 'true'
-        run: |
-          echo "✅ Validando dados..."
-          npm run data:check
+        if: steps.import.outcome == 'success'
+        run: npm run data:check
 
       - name: Verificar mudanças nos JSONs
-        id: check-json-changes
-        if: steps.check-changes.outputs.changed == 'true' || github.event.inputs.force == 'true'
+        id: json
+        if: steps.validate.outcome == 'success'
         run: |
-          echo "🔍 Verificando mudanças nos arquivos JSON..."
-          if git status --porcelain public/data/ | grep -q '^'; then
-            echo "changed=true" >> $GITHUB_OUTPUT
-            echo "Mudanças detectadas nos JSONs:"
-            git status --porcelain public/data/
+          if [ -n "$(git status --porcelain public/data/ data/raw/)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git status --short public/data/ data/raw/
           else
-            echo "changed=false" >> $GITHUB_OUTPUT
-            echo "Nenhuma mudança nos JSONs (dados já atualizados)."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Dados já estavam atualizados."
           fi
 
-      - name: Commit e push das atualizações
-        if: steps.check-json-changes.outputs.changed == 'true'
+      - name: Commit, push e disparo do deploy
+        id: publish
+        if: steps.json.outputs.changed == 'true'
         env:
-          LATEST_DATE: ${{ steps.import.outputs.latest-date || '' }}
-          TOTAL_CONCURSOS: ${{ steps.import.outputs.total-concursos || '' }}
           TRIGGER: ${{ github.event_name == 'schedule' && 'agendamento diário' || 'execução manual' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "📦 Commitando atualizações..."
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
-          # Adicionar arquivos modificados
           git add data/raw/ public/data/
-          
-          # Criar mensagem de commit informativa
-          git commit -m "chore(data): atualização automática dos dados das loterias
 
-- Data da importação: ${LATEST_DATE}
-- Total de concursos: ${TOTAL_CONCURSOS}
-- Fonte: LotoAgora (API CAIXA)
-- Trigger: ${TRIGGER}
-          "
-          
-          git push origin HEAD:${{ github.ref_name }}
-          echo "✅ Push realizado, disparando deploy..."
-          gh workflow run deploy.yml --ref ${{ github.ref_name }}
-          echo "✅ Deploy disparado via workflow_dispatch"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOTAL=$(jq -s 'map(.concursos | length) | add' public/data/*.json)
+          git commit -m "chore(data): atualização automática dos dados das loterias" \
+                     -m "Total de concursos: ${TOTAL}" \
+                     -m "Fonte: LotoAgora (derivado da CAIXA)" \
+                     -m "Trigger: ${TRIGGER}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
-      - name: Resumo de sucesso
-        if: steps.check-json-changes.outputs.changed == 'true'
+          # Pushes feitos com GITHUB_TOKEN NÃO disparam outros workflows,
+          # então o deploy precisa ser chamado explicitamente.
+          gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
+
+      - name: Resumo
+        if: always()
         run: |
-          echo "## ✅ Dados atualizados com sucesso" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Modalidade | Concursos | Último concurso |" >> $GITHUB_STEP_SUMMARY
-          echo "|------------|-----------|-----------------|" >> $GITHUB_STEP_SUMMARY
-          for mod in mega-sena lotofacil quina lotomania; do
-            total=$(jq ".concursos | length" public/data/${mod}.json)
-            last=$(jq -r ".concursos[-1] | \"Concurso \\(.concurso) - \\(.data)\"" public/data/${mod}.json)
-            echo "| ${mod} | ${total} | ${last} |" >> $GITHUB_STEP_SUMMARY
-          done
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "🔗 [Ver site publicado](https://ivanmamedio.github.io/Projeto-Loteria/dados)" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## Dados das loterias"
+            echo ""
+            echo "| Modalidade | Concursos | Último concurso |"
+            echo "|---|---|---|"
+            for mod in mega-sena lotofacil quina lotomania; do
+              f="public/data/${mod}.json"
+              [ -f "$f" ] || continue
+              total=$(jq '.concursos | length' "$f")
+              last=$(jq -r '.concursos[-1] | "\(.concurso) (\(.data))"' "$f")
+              echo "| ${mod} | ${total} | ${last} |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Notificar sem mudanças
-        if: steps.check-changes.outputs.changed == 'false' && github.event.inputs.force != 'true'
+      - name: Alerta de dados desatualizados
+        if: always()
         run: |
-          echo "## ℹ️ Nenhuma atualização necessária" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Os dados já estão atualizados. Próxima verificação agendada para o próximo dia de sorteio." >> $GITHUB_STEP_SUMMARY
+          # Falha o job (e notifica por e-mail) se a Mega-Sena estiver sem concurso novo há mais de 10 dias.
+          LAST=$(jq -r '.concursos[-1].data' public/data/mega-sena.json)
+          DAYS=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 86400 ))
+          echo "Último concurso da Mega-Sena: ${LAST} (${DAYS} dias atrás)"
+          if [ "$DAYS" -gt 10 ]; then
+            echo "::error::Dados desatualizados: último concurso há ${DAYS} dias."
+            exit 1
+          fi
 
-      - name: Criar issue em caso de falha no download
-        if: steps.download.outputs.success == 'false'
-        uses: actions/github-script@v8
+      - name: Abrir issue se algo falhou
+        if: failure()
+        uses: actions/github-script@v7
         with:
           script: |
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: ['data-update-failure']
+            const titulo = 'Falha na atualização automática de dados';
+            const { data: abertas } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              state: 'open', labels: 'data-update-failure',
             });
-            
-            const existing = issues.find(i => i.title.includes('Falha na atualização automática'));
-            if (!existing) {
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title: '🚨 Falha na atualização automática de dados - ' + new Date().toISOString().split('T')[0],
-                body: `A execução agendada do workflow **update-data** falhou ao baixar os CSVs do LotoAgora.\n\n**Detalhes:**\n- Workflow: ${context.workflow}\n- Run: ${context.runId}\n- Data: ${new Date().toISOString()}\n\n**Ação necessária:**\n1. Verifique os logs do workflow para detalhes do erro\n2. Teste manual: \`npm run data:download\`\n3. Se o LotoAgora estiver indisponível, considere usar a API oficial da CAIXA como fallback\n\n/label data-update-failure`,
-                labels: ['bug', 'data-update-failure', 'automated']
-              });
-            }
-
-      - name: Criar issue em caso de falha na validação
-        if: steps.validate.outcome == 'failure'
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { data: issues } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: ['data-validation-failure']
-            });
-            
-            const existing = issues.find(i => i.title.includes('Falha na validação'));
-            if (!existing) {
-              await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title: '🚨 Falha na validação dos dados - ' + new Date().toISOString().split('T')[0],
-                body: `A validação dos dados JSON falhou após a importação.\n\n**Detalhes:**\n- Workflow: ${context.workflow}\n- Run: ${context.runId}\n- Data: ${new Date().toISOString()}\n\n**Ação necessária:**\n1. Verifique os logs do step "Validar dados JSON"\n2. Execute localmente: \`npm run data:check\`\n3. Verifique se os CSVs baixados estão íntegros\n\n/label data-validation-failure`,
-                labels: ['bug', 'data-validation-failure', 'automated']
-              });
-            }
-
-      - name: Criar issue em caso de falha no commit/push
-        if: failure() && steps.check-json-changes.outputs.changed == 'true'
-        uses: actions/github-script@v8
-        with:
-          script: |
+            if (abertas.some((i) => i.title.startsWith(titulo))) return;
             await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: '🚨 Falha no commit/push automático - ' + new Date().toISOString().split('T')[0],
-              body: `Houve mudanças nos dados mas o commit/push falhou.\n\n**Detalhes:**\n- Workflow: ${context.workflow}\n- Run: ${context.runId}\n- Data: ${new Date().toISOString()}\n\n**Ação necessária:**\n1. Verifique os logs do step "Commit e push das atualizações"\n2. Faça commit manual: \`git add data/raw/ public/data/ && git commit -m "chore: update data" && git push\`\n\n/label automated`,
-              labels: ['bug', 'automated']
-            })
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: `${titulo} - ${new Date().toISOString().slice(0, 10)}`,
+              labels: ['bug', 'data-update-failure', 'automated'],
+              body: [
+                'O workflow **update-data** falhou.',
+                '',
+                `Execução: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+                '',
+                'Verifique o passo que falhou (download, importação, validação ou commit/push).',
+                'Teste local: `npm run data:download && npm run data:import && npm run data:check`.',
+              ].join('\n'),
+            });

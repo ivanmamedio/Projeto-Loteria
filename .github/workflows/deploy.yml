@@ -3,80 +3,50 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  workflow_dispatch:
-  workflow_call:
+  workflow_dispatch:   # também chamado pelo update-data.yml após atualizar os dados
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-jobs:
-  wait-for-ci:
-    name: Aguardar CI passar
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Wait for CI workflow
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const runId = context.runId;
-            
-            // Buscar o workflow run atual
-            const { data: runs } = await github.rest.actions.listWorkflowRuns({
-              owner,
-              repo,
-              workflow_id: 'ci.yml',
-              branch: 'main',
-              per_page: 5
-            });
-            
-            // Encontrar o run mais recente que não seja o atual
-            const latestRun = runs.workflow_runs.find(r => r.id !== runId && r.status === 'completed');
-            
-            if (!latestRun) {
-              console.log('Nenhum run CI anterior encontrado, prosseguindo...');
-              return;
-            }
-            
-            if (latestRun.conclusion !== 'success') {
-              console.error(`❌ CI anterior falhou: ${latestRun.conclusion}`);
-              console.error(`🔗 Ver logs: ${latestRun.html_url}`);
-              core.setFailed('CI deve passar antes do deploy');
-            } else {
-              console.log(`✅ CI anterior passou: ${latestRun.html_url}`);
-            }
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
+jobs:
   build:
-    name: Build Astro
+    name: Testar e gerar o site
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: wait-for-ci
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
 
-      - name: Instalar dependências
-        run: npm ci
+      - run: npm ci
+
+      - name: Lint
+        run: npm run check
+
+      - name: Testes unitários
+        run: npm run test:unit
+
+      - name: Validar dados
+        run: npm run data:check
 
       - name: Build do site
         run: npm run build
 
-      - name: Upload artifact (dist)
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/
 
   deploy:
-    name: Deploy to GitHub Pages
+    name: Publicar
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -84,6 +54,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
