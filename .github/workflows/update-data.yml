@@ -46,7 +46,7 @@ jobs:
         run: npm ci
 
       - name: Garantir labels para issues
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const labels = ['data-update-failure', 'data-validation-failure', 'automated'];
@@ -177,7 +177,7 @@ jobs:
 
       - name: Criar issue em caso de falha no download
         if: steps.download.outputs.success == 'false'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const { data: issues } = await github.rest.issues.listForRepo({
@@ -200,7 +200,7 @@ jobs:
 
       - name: Criar issue em caso de falha na validação
         if: steps.validate.outcome == 'failure'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const { data: issues } = await github.rest.issues.listForRepo({
@@ -223,7 +223,7 @@ jobs:
 
       - name: Criar issue em caso de falha no commit/push
         if: failure() && steps.check-json-changes.outputs.changed == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             await github.rest.issues.create({
