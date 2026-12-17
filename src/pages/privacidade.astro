@@ -34,9 +34,25 @@ import Base from '../layouts/Base.astro';
 
     <h2>3. Dados gerados pelo navegador</h2>
     <p>
-      Seu navegador pode salvar temporariamente: parámetros de modalidade
-      selecionada, preferências de interface. Esses dados ficam armazenados
-      apenas no seu dispositivo e são descartados quando você limpa o cache.
+      Seu navegador pode salvar temporariamente: parâmetros de modalidade
+      selecionada, preferências de interface e histórico de jogos. Esses dados
+      ficam armazenados apenas no seu dispositivo (localStorage) e são
+      descartados quando você limpa o cache do navegador.
+    </p>
+
+    <h2>3.1. Cache do Service Worker</h2>
+    <p>
+      O site utiliza um Service Worker para funcionar offline. Ele armazena em
+      cache arquivos estáticos (HTML, CSS, JS, imagens) no seu navegador.
+      Nenhum dado pessoal é armazenado neste cache. Você pode limpar o cache do
+      Service Worker através das configurações do navegador.
+    </p>
+
+    <h2>3.2. Fontes tipográficas</h2>
+    <p>
+      As fontes usadas no site são hospedadas localmente (não utilizamos
+      Google Fonts ou qualquer serviço externo de fontes). Nenhuma requisição
+      é feita a servidores de terceiros para carregar tipografia.
     </p>
 
     <h2>4. Cookies</h2>
