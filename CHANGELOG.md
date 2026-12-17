@@ -31,6 +31,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - TypeScript strict mode sem erros
 - CI roda tsc --noEmit e astro check
 - Deploy depende de CI (tests + lint + typecheck)
+- Worker: console.log removido em produção (apenas ambiente de desenvolvimento) — E3
+- UI: benefício do E3 separado do filtro de calendário; apenas Mega-Sena e Quina — B3
+
+### Melhorado
+- A11: E4 seed inicial "central" em vez de primeiro candidato arbitrário
+- A11: Pool de candidatos E4 aumentado de 30×q para 50×q
+- Node: workflows, engines e .nvmrc atualizados para Node 22 — D7
 
 ### Removido
 - Janela adaptativa (adaptive window) — em loteria honesta nenhuma janela supera o uniforme
