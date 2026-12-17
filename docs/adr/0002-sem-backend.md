@@ -31,3 +31,4 @@ Tudo é **JSON estático**, gerado a partir de CSVs oficiais da CAIXA:
 - O navegador faz `fetch` lazy de `public/data/*.json` ao escolher uma modalidade.
 - Não há banco nem servidor: apenas arquivos estáticos.
 - Backup = repositório Git remoto; restauração = checkout + import.
+- **Limitação (D2):** Rotas `/api/*` em `src/pages/api/` não funcionam com `output: 'static'` do Astro — são executadas uma vez no build sem parâmetros de query. Funcionalidades que precisam de parâmetros dinâmicos (ex: validação de probabilidade) devem ser calculadas no navegador ou pré-renderizadas como arquivos JSON estáticos.
