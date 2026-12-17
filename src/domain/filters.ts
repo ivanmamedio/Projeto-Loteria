@@ -84,7 +84,7 @@ export function filtrosEquilibrio(N: number, k: number, limiar = 0.1) {
           : N === 100
             ? 'lotomania'
             : null;
-  const calibrados = modalidadeId ? obterFiltrosCalibrados(modalidadeId) : null;
+  const calibrados = modalidadeId ? obterFiltrosCalibrados(modalidadeId, k) : null;
 
   if (calibrados) {
     // Usar quantis calibrados (cobertura ~80% bilateral)
@@ -111,6 +111,9 @@ export function filtrosEquilibrio(N: number, k: number, limiar = 0.1) {
       maxPorFaixa,
     };
   }
+
+  // Se não houver calibrado para este (modalidade, tamanhoAposta),
+  // usar a aproximação analítica abaixo (já considera k).
 
   // Fallback: aproximação analítica (corrigida para variância de soma²)
   // Encontrar paresMin: menor h tal que P(X <= h) > limiar

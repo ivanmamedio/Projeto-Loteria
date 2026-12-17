@@ -16,18 +16,19 @@ interface ModalidadeConfig {
   id: ModalidadeId;
   universo: number;
   dezenasSorteadas: number;
+  apostaSize: number; // tamanho da aposta (jogo) — usado para calibrar os filtros E3
   min: number;
   max: number;
 }
 
 const MODALIDADES: ModalidadeConfig[] = [
-  { id: 'mega-sena', universo: 60, dezenasSorteadas: 6, min: 1, max: 60 },
-  { id: 'lotofacil', universo: 25, dezenasSorteadas: 15, min: 1, max: 25 },
-  { id: 'quina', universo: 80, dezenasSorteadas: 5, min: 1, max: 80 },
-  { id: 'lotomania', universo: 100, dezenasSorteadas: 20, min: 0, max: 99 },
+  { id: 'mega-sena', universo: 60, dezenasSorteadas: 6, apostaSize: 6, min: 1, max: 60 },
+  { id: 'lotofacil', universo: 25, dezenasSorteadas: 15, apostaSize: 15, min: 1, max: 25 },
+  { id: 'quina', universo: 80, dezenasSorteadas: 5, apostaSize: 5, min: 1, max: 80 },
+  { id: 'lotomania', universo: 100, dezenasSorteadas: 20, apostaSize: 50, min: 0, max: 99 },
 ];
 
-const N_SIMULACOES = 100_000; // 100k sorteios por modalidade (precisão ~0.3%)
+const N_SIMULACOES = 100_000; // 100k apostas por modalidade (precisão ~0.3%)
 const COBERTURA_ALVO = 0.80;  // intervalo central 80% (z=1.2816)
 
 // RNG seguro para simulação
@@ -76,7 +77,7 @@ async function main() {
   }> = {};
 
   for (const mod of MODALIDADES) {
-    console.log(`  📊 ${mod.id.toUpperCase()} (N=${mod.universo}, k=${mod.dezenasSorteadas})...`);
+    console.log(`  📊 ${mod.id.toUpperCase()} (N=${mod.universo}, k=${mod.apostaSize} aposta, sorteio=${mod.dezenasSorteadas})...`);
 
     const somas: number[] = [];
     const somasQuadrados: number[] = [];
@@ -84,8 +85,8 @@ async function main() {
     const imparesArr: number[] = [];
 
     for (let i = 0; i < N_SIMULACOES; i++) {
-      const sorteio = sortearSemReposicao(mod.universo, mod.dezenasSorteadas, mod.min);
-      const stats = calcularEstatisticas(sorteio);
+      const aposta = sortearSemReposicao(mod.universo, mod.apostaSize, mod.min);
+      const stats = calcularEstatisticas(aposta);
       somas.push(stats.soma);
       somasQuadrados.push(stats.somaQuadrados);
       paresArr.push(stats.pares);
@@ -147,11 +148,12 @@ export const FILTROS_CALIBRADOS: Record<string, FiltrosCalibrados> = {
 
   for (const mod of MODALIDADES) {
     const r = resultados[mod.id];
-    const k = mod.dezenasSorteadas;
+    const k = mod.apostaSize;
+    const chave = `${mod.id}:${k}`;
     const numFaixas = Math.max(1, Math.ceil(mod.universo / 10));
     const maxPorFaixa = Math.ceil(k / numFaixas) + Math.ceil(Math.sqrt(k / numFaixas));
 
-    output += `  '${mod.id}': {
+    output += `  '${chave}': {
     soma: { min: ${r.soma.min}, max: ${r.soma.max} },
     somaQuadrados: { min: ${r.somaQuadrados.min}, max: ${r.somaQuadrados.max} },
     pares: { min: ${r.pares.min}, max: ${r.pares.max} },
