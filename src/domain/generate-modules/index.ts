@@ -111,44 +111,41 @@ export function generateGames(
     return v === true || v === 1 || v === '1' || v === 'true';
   };
 
-  const e0 =
+  const usarE0 =
     flag('E0') ||
     flag('e0') ||
     estrategiaTokens.some(
-      (t) => t.includes('e0') || t === 'uniforme' || t === 'aleatorio' || t === 'random',
+      (t) => t === 'e0' || t === 'uniforme' || t === 'aleatorio' || t === 'random',
     );
-  const e1 =
+  const usarE1 =
     flag('E1') ||
     flag('e1') ||
     flag('frequentes') ||
     flag('maisFrequentes') ||
-    estrategiaTokens.some((t) => t.includes('e1') || t.includes('frequ'));
-  const e2 =
+    estrategiaTokens.some((t) => t === 'e1' || t === 'frequentes' || t === 'maisFrequentes');
+  const usarE2 =
     flag('E2') ||
     flag('e2') ||
     flag('atrasadas') ||
     flag('maisAtrasadas') ||
-    estrategiaTokens.some((t) => t.includes('e2') || t.includes('atras'));
-  const e3 =
+    estrategiaTokens.some((t) => t === 'e2' || t === 'atrasadas' || t === 'maisAtrasadas');
+  const usarE3 =
     flag('E3') ||
     flag('e3') ||
     flag('filtros') ||
     flag('filtro') ||
     flag('equilibrio') ||
-    estrategiaTokens.some((t) => t.includes('e3') || t.includes('filtro') || t.includes('equil'));
-  const e4 =
+    estrategiaTokens.some((t) => t === 'e3' || t === 'filtros' || t === 'equilibrio');
+  const usarE4 =
     flag('E4') ||
     flag('e4') ||
     flag('diversificar') ||
     flag('diversify') ||
-    estrategiaTokens.some((t) => t.includes('e4') || t.includes('divers'));
+    estrategiaTokens.some((t) => t === 'e4' || t === 'diversificar' || t === 'diversify');
 
-  const temEstrategia = e0 || e1 || e2 || e3 || e4 || estrategiaTokens.length > 0;
-  const usarE0 = temEstrategia ? e0 || (!e1 && !e2) : true;
-  const usarE1 = e1;
-  const usarE2 = e2;
-  const usarE3 = e3;
-  const usarE4 = e4;
+  // E0 é o padrão quando nenhuma estratégia é explicitamente solicitada
+  const temEstrategia = usarE0 || usarE1 || usarE2 || usarE3 || usarE4;
+  const usarE0Final = temEstrategia ? usarE0 : true;
 
   const beta = betaFromOpcoes(opcoes);
   const evitaCal = flag('evitaCalendario') || flag('evitaPadraoCalendario') || flag('calendario');
@@ -182,7 +179,7 @@ export function generateGames(
     modalidade,
     windowed,
     opcoes ?? {},
-    usarE0,
+    usarE0Final,
     usarE1,
     usarE2,
     beta,
@@ -441,7 +438,7 @@ export function generateGames(
 
   // Capturar estratégias originais solicitadas
   const estrategiasSolicitadas = {
-    e0: usarE0,
+    e0: usarE0Final,
     e1: usarE1,
     e2: usarE2,
     e3: usarE3,
@@ -456,7 +453,7 @@ export function generateGames(
     janela: janelaUsada,
     taxaAceitacao: tentativas > 0 ? aceitos / tentativas : 1,
     estrategiasAtivas: [
-      usarE0 && 'E0 (uniforme)',
+      usarE0Final && 'E0 (uniforme)',
       usarE1 && 'E1 (frequência)',
       usarE2 && 'E2 (atraso)',
       usarE3 && 'E3 (filtros)',
