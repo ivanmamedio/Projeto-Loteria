@@ -46,7 +46,26 @@ Acesse `http://localhost:4321` no navegador.
 
 ---
 
-## 🏗️ Build de produção
+## 🏗️ Estrutura de pastas
+
+```
+src/
+  domain/        # Lógica de domínio puro (RNG, regras, gerador, filtros, estatísticas)
+  pages/         # Páginas Astro (rotas)
+  ui/            # Scripts cliente (index-script, stats-hero, etc.)
+  workers/       # Web Workers (geração em background)
+  layouts/       # Layouts Astro (Base.astro)
+  components/    # Componentes reutilizáveis
+  utils/         # Utilitários (base-url, format, etc.)
+public/
+  data/          # JSONs e CSVs das loterias
+  sw.js          # Service Worker (PWA)
+.github/
+  workflows/     # CI, deploy, update-data
+tests/           # Testes E2E (Playwright)
+```
+
+---
 
 ```bash
 npm run build
