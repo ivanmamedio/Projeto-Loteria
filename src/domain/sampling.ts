@@ -88,10 +88,9 @@ export function reservoirSample<T>(
 /**
  * Amostragem ponderada sem reposição via algoritmo Efraimidis-Spirakis (2006).
  * Cada item i recebe key_i = -ln(U_i) / w_i onde U_i ~ Uniform(0,1).
- * Retorna os k itens com maiores keys.
+ * Retorna os k itens com maiores keys (menores key primeiro).
  *
- * Complexidade: O(n log k) usando min-heap parcial, ou O(n log n) com sort.
- * Para k pequeno relativo a n, heap é mais eficiente.
+ * Complexidade: O(n log n) usando sort completo.
  *
  * @param pool    Array de itens (números das dezenas)
  * @param weights Pesos positivos para cada item (mesmo tamanho de pool)
@@ -135,23 +134,4 @@ export function sampleWeighted(
     .sort((a, b) => a - b);
 }
 
-/**
- * Versão simplificada com sort completo (O(n log n)) - mantida para compatibilidade
- * @deprecated Use sampleWeighted (heap-based) para melhor performance
- */
-export function sampleWeightedSort(
-  pool: readonly number[],
-  weights: readonly number[],
-  k: number,
-  rng: () => number,
-): number[] {
-  return pool
-    .map((n, i) => ({
-      n,
-      key: -Math.log(safeRng(rng)) / ((weights[i] ?? 1) || 1),
-    }))
-    .sort((a, b) => a.key - b.key)
-    .slice(0, k)
-    .map((x) => x.n)
-    .sort((a, b) => a - b);
-}
+
