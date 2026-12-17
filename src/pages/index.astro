@@ -16,6 +16,26 @@ export function getStaticPaths() {
 
 const base = `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/`;
 const modalidade = 'mega-sena';
+
+// Calcular total de concursos no build time (evita "Carregando…" no HTML estático)
+const DATA_DIR = join(process.cwd(), 'public', 'data');
+const modalidadesBuild = ['mega-sena', 'lotofacil', 'quina', 'lotomania'] as const;
+let totalConcursosBuild = 0;
+let ultimaDataBuild = '';
+
+for (const mod of modalidadesBuild) {
+  try {
+    const data = JSON.parse(readFileSync(join(DATA_DIR, `${mod}.json`), 'utf-8'));
+    if (data?.concursos?.length) {
+      totalConcursosBuild += data.concursos.length;
+    }
+    if (data?.updatedAt && (!ultimaDataBuild || data.updatedAt > ultimaDataBuild)) {
+      ultimaDataBuild = data.updatedAt;
+    }
+  } catch {
+    // Silencioso: se falhar no build, o JS do client atualiza depois
+  }
+}
 ---
 <Base modalidade="mega-sena">
   <!-- HERO -->
@@ -89,7 +109,7 @@ const modalidade = 'mega-sena';
         <!-- Hero stats -->
         <div class="hero-stats">
           <div class="stat-item">
-            <div class="stat-value" id="stat-concursos">Carregando…</div>
+            <div class="stat-value" id="stat-concursos">{totalConcursosBuild.toLocaleString('pt-BR')}</div>
             <div class="stat-label">Concursos analisados</div>
           </div>
           <div class="stat-item">
@@ -97,7 +117,7 @@ const modalidade = 'mega-sena';
             <div class="stat-label">Modalidades</div>
           </div>
           <div class="stat-item">
-            <div class="stat-value" id="stat-atualizado">Atualizado após cada sorteio</div>
+            <div class="stat-value" id="stat-atualizado">{ultimaDataBuild ? `Atualizado em ${formatarDataBR(ultimaDataBuild)}` : 'Atualizado após cada sorteio'}</div>
             <div class="stat-label">Dados</div>
           </div>
           <div class="stat-item">
