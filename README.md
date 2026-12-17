@@ -12,6 +12,7 @@ Sem promessas falsas, 100% transparente, código aberto.
 O **Jogo na Hora** é uma ferramenta educativa para organizar e diversificar suas apostas em loterias da CAIXA (Mega-Sena, Lotofácil, Quina, Lotomania).  
 
 - **Estratégias descritivas (E0–E4):** Aleatória, Frequência, Atraso, Filtros de equilíbrio, Diversificação.  
+- **Apostas simples:** O gerador cria jogos com o tamanho mínimo da aposta de cada modalidade (Mega-Sena: 6, Lotofácil: 15, Quina: 5, Lotomania: 50 dezenas). Para mais chances, aumente a quantidade de jogos — não o tamanho de cada aposta.  
 - **Metodologia aberta:** Todas as fórmulas (F1–F13) e estratégias documentadas com limitações claras.  
 - **Privacidade real:** Zero coleta de dados pessoais. Histórico fica só no seu navegador. Sem cookies de rastreamento.  
 - **Performance:** Astro + CSS puro = carregamento instantâneo. Core Web Vitals otimizados.  

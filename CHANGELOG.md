@@ -33,6 +33,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Deploy depende de CI (tests + lint + typecheck)
 - Worker: console.log removido em produção (apenas ambiente de desenvolvimento) — E3
 - UI: benefício do E3 separado do filtro de calendário; apenas Mega-Sena e Quina — B3
+- Decisão de produto: o gerador cria apenas apostas simples (tamanho mínimo por modalidade). Para mais chances, aumentar a quantidade de jogos — A12 (opção B)
 
 ### Melhorado
 - A11: E4 seed inicial "central" em vez de primeiro candidato arbitrário
