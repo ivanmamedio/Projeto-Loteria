@@ -53,23 +53,8 @@ const modalidade = Astro.props.modalidade || 'mega-sena';
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="icon" type="image/x-icon" href={`${base}favicon.ico`} />
-    <link rel="manifest" href={`${base}site.webmanifest`} />
+    <link rel="manifest" href={`${base}manifest.webmanifest`} />
     
-    <!-- Service Worker Registration (gerado pelo @vite-pwa/astro) -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          const swUrl = new URL('./registerSW.js', window.location.href).href;
-          navigator.serviceWorker.register(swUrl)
-            .then((registration) => {
-              console.log('[SW] Registrado com escopo:', registration.scope);
-            })
-            .catch((error) => {
-              console.error('[SW] Falha no registro:', error);
-            });
-        });
-      }
-    </script>
   </head>
   <body>
     <a href="#conteudo" class="skip-link">Pular para o conteúdo principal</a>
