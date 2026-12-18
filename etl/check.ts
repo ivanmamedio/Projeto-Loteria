@@ -121,10 +121,11 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
       errors.push(`❌ ${modalidade}: data inválida em ${c.concurso}`);
     } else {
       const dataAtual = new Date(`${c.data}T00:00:00Z`);
-      // Verificar ordem cronológica das datas
+      // Verificar ordem cronológica das datas (erro, não warning)
+      // A ordem deve ser cronológica crescente (mais antigo primeiro)
       if (prevData && dataAtual <= prevData) {
-        warnings.push(
-          `⚠️ ${modalidade}: data não é crescente em ${c.concurso} (${c.data} <= ${prevData.toISOString().split('T')[0]})`,
+        errors.push(
+          `❌ ${modalidade}: data não é crescente em ${c.concurso} (${c.data} <= ${prevData.toISOString().split('T')[0]})`,
         );
       }
       prevData = dataAtual;
