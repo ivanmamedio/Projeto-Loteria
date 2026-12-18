@@ -423,7 +423,7 @@ async function executarSorteio(
     return;
   }
 
-  let dezenasMarcadas = Array.from(selecionadas).sort((a, b) => a - b);
+  const dezenasMarcadas = Array.from(selecionadas).sort((a, b) => a - b);
 
   // AUTOSELECIONAR: se marcado e poucas dezenas selecionadas, completa automaticamente
   // com dezenas aleatórias do universo para atingir o mínimo da modalidade
@@ -443,7 +443,7 @@ async function executarSorteio(
     dezenasMarcadas.sort((a, b) => a - b);
     // Atualizar a UI para refletir a seleção automática
     selecionadas.clear();
-    dezenasMarcadas.forEach((d) => selecionadas.add(d));
+    for (const d of dezenasMarcadas) selecionadas.add(d);
     atualizarSelecaoInfo();
     renderizarGrade();
   }
