@@ -614,11 +614,13 @@ async function executarSorteio(
     }
 
     if (!isHero) {
-      let metaText = `Janela: ${resultado.meta.janela} concursos · Taxa de aceitação: ${(resultado.meta.taxaAceitacao * 100).toFixed(1)}%`;
+      let metaText = `Janela: ${resultado.meta.janela} concursos · Taxa de aceitação dos filtros: ${(resultado.meta.taxaAceitacao * 100).toFixed(1)}%`;
       const ativas = resultado.meta.estrategiasAtivas?.length
         ? ` | Estratégias ativas: ${resultado.meta.estrategiasAtivas.join(', ')}`
         : '';
       metaText += ativas;
+      // C-04: aviso de que taxa de aceitação é métrica de processamento, não probabilidade de prêmio
+      metaText += ' (métrica de processamento, não probabilidade de prêmio)';
       if (resultado.meta.fallback && resultado.meta.fallback.length > 0) {
         const detalhes = resultado.meta.fallback
           .map((f: FallbackInfo) => `${f.removidos.join(', ')} (${f.motivo})`)
@@ -745,7 +747,33 @@ btnLimparHistorico.addEventListener('click', () => {
   renderizarHistorico();
 });
 
-qInput.addEventListener('input', atualizarBotao);
+// Função para atualizar estado do checkbox E4 baseado na quantidade
+function atualizarCheckboxE4(): void {
+  const q = Math.max(1, Math.min(10, Number(qInput.value) || 3));
+  // E4 não faz sentido com q=1 (não há diversificação entre 1 jogo)
+  if (q <= 1) {
+    diversificar.checked = false;
+    diversificar.disabled = true;
+    if (diversificar.nextElementSibling) {
+      diversificar.nextElementSibling.classList.add('opacity-50', 'cursor-not-allowed');
+      // Adicionar tooltip/título explicativo
+      (diversificar.nextElementSibling as HTMLElement).title =
+        'E4 requer 2 ou mais jogos para diversificar o lote';
+    }
+  } else {
+    diversificar.disabled = false;
+    if (diversificar.nextElementSibling) {
+      diversificar.nextElementSibling.classList.remove('opacity-50', 'cursor-not-allowed');
+      (diversificar.nextElementSibling as HTMLElement).title = '';
+    }
+  }
+}
+
+// Atualizar E4 quando quantidade mudar
+qInput.addEventListener('input', () => {
+  atualizarBotao();
+  atualizarCheckboxE4();
+});
 
 const outAvancado = document.getElementById('resultado-avancado') as HTMLElement;
 if (btn) {
@@ -758,6 +786,9 @@ if (btn) {
     ),
   );
 }
+
+// Inicializar estado do E4
+atualizarCheckboxE4();
 
 // Hero: sortear 1 jogo e mostrar no hero-result
 // Modo rápido: usa universo completo + estratégia E1 (frequência histórica)
