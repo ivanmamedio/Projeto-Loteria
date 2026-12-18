@@ -14,6 +14,8 @@ import {
   simplifyFraction,
 } from './combinatorics';
 
+import { oneIn } from './probability';
+
 describe('combinatorics', () => {
   beforeEach(() => {
     clearCombinatoricsCache();
@@ -201,6 +203,122 @@ describe('combinatorics', () => {
       const stats = getCacheStats();
       expect(stats.comb).toBe(0);
       expect(stats.factorial).toBe(0);
+    });
+  });
+
+  // C-06: validação de parâmetros inválidos
+  describe('C-06 validação de parâmetros', () => {
+    it('combCached rejeita n negativo', () => {
+      expect(combCached(-1, 2)).toBe(0n);
+    });
+
+    it('combCached rejeita k > n', () => {
+      expect(combCached(5, 6)).toBe(0n);
+    });
+
+    it('combCached rejeita k negativo', () => {
+      expect(combCached(5, -1)).toBe(0n);
+    });
+
+    it('fatorialCached rejeita n negativo', () => {
+      expect(fatorialCached(-1)).toBe(0n);
+    });
+
+    it('simplifyFraction com denominador zero retorna 0/0', () => {
+      expect(simplifyFraction(5n, 0n)).toEqual({ num: 0n, den: 0n });
+    });
+
+    it('fractionToDecimal com denominador zero retorna NaN', () => {
+      expect(fractionToDecimal(5n, 0n)).toBe('NaN');
+    });
+
+    it('probabilidadeAcertoExact com exatos > total retorna 0', () => {
+      const result = probabilidadeAcertoExact(10, 5);
+      expect(result.numerador).toBe(0n);
+      expect(result.denominador).toBe(1n);
+    });
+
+    it('hipergeometricaAcumuladaExact com K > N retorna 0', () => {
+      const result = hipergeometricaAcumuladaExact(10, 15, 5, 3);
+      expect(result.numerador).toBe(0n);
+      expect(result.denominador).toBe(1n);
+    });
+
+    it('hipergeometricaAcumuladaExact com n > N retorna 0', () => {
+      const result = hipergeometricaAcumuladaExact(10, 5, 15, 3);
+      expect(result.numerador).toBe(0n);
+      expect(result.denominador).toBe(1n);
+    });
+
+    it('hipergeometricaPmfExact com k > min(K,n) retorna 0', () => {
+      const result = hipergeometricaPmfExact(10, 5, 3, 4);
+      expect(result.numerador).toBe(0n);
+      expect(result.denominador).toBe(1n);
+    });
+
+    it('oneIn com parâmetros inválidos retorna 0', () => {
+      expect(oneIn(60, 61, 6, 4)).toBe(0n); // d > M
+      expect(oneIn(60, 6, 61, 4)).toBe(0n); // n > M
+      expect(oneIn(60, 6, 6, 7)).toBe(0n); // h > min(d,n)
+    });
+  });
+
+  // C-07: precisão nos cálculos
+  describe('C-07 precisão nos cálculos', () => {
+    it('fractionToDecimal mantém precisão para frações grandes', () => {
+      // 1 / C(100, 50) - número muito grande
+      const num = 1n;
+      const den = combCached(100, 50);
+      const decimal = fractionToDecimal(num, den, 100);
+      expect(decimal).toContain('0.');
+      expect(decimal.length).toBeGreaterThan(100);
+    });
+
+    it('combCached valores de referência Mega-Sena', () => {
+      // C(60, 6) = 50.063.860
+      expect(combCached(60, 6)).toBe(50063860n);
+    });
+
+    it('combCached valores de referência Lotofácil', () => {
+      // C(25, 15) = 3.268.760
+      expect(combCached(25, 15)).toBe(3268760n);
+    });
+
+    it('combCached valores de referência Quina', () => {
+      // C(80, 5) = 24.040.016
+      expect(combCached(80, 5)).toBe(24040016n);
+    });
+
+    it('combCached valores de referência Lotomania', () => {
+      // C(100, 50) - muito grande
+      const result = combCached(100, 50);
+      expect(result).toBeGreaterThan(0n);
+      expect(result.toString().length).toBeGreaterThan(20);
+    });
+
+    it('oneIn valores de referência Mega-Sena', () => {
+      // Sena: 1 em 50.063.860
+      expect(oneIn(60, 6, 6, 6)).toBe(50063860n);
+      // Quina: C(6,5)*C(54,1) = 6*54 = 324, total=50.063.860 -> 1 em ~154.518
+      expect(oneIn(60, 6, 6, 5)).toBe(154518n);
+      // Quadra: C(6,4)*C(54,2) = 15*1431 = 21.465, total=50.063.860 -> 1 em ~2.332
+      expect(oneIn(60, 6, 6, 4)).toBe(2332n);
+    });
+
+    it('oneIn valores de referência Lotofácil', () => {
+      // 15 acertos: 1 em 3.268.760
+      expect(oneIn(25, 15, 15, 15)).toBe(3268760n);
+    });
+
+    it('oneIn valores de referência Quina', () => {
+      // Quina: 1 em 24.040.016
+      expect(oneIn(80, 5, 5, 5)).toBe(24040016n);
+    });
+
+    it('oneIn valores de referência Lotomania', () => {
+      // 20 acertos: 1 em C(100,50)/C(20,20)*C(80,30) = C(100,20)
+      const result = oneIn(100, 50, 20, 20);
+      expect(result).toBeGreaterThan(0n);
     });
   });
 });

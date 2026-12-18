@@ -47,7 +47,11 @@ export function probabilidadeAcertoHighPrecision(exatos: number, total: number):
 // F3: Probabilidade de pelo menos k acertos em n tentativas (aproximação)
 // F3 usa soma de distribuição hipergeométrica:
 // P(X >= k) = Σ C(K, i) * C(N-K, n-i) / C(N, n)
+// C-07: mantém precisão usando BigInt, converte para Number apenas no final
 export function distribuicaHipergeometrica(N: bigint, K: bigint, n: bigint, k: bigint): number {
+  // C-06: validação de parâmetros
+  if (N < 0n || K < 0n || n < 0n || k < 0n) return 0;
+  if (K > N || n > N) return 0;
   if (k <= 0n) return 1;
   const maxAcertos = K < n ? K : n;
   if (k > maxAcertos) return 0;
@@ -64,7 +68,7 @@ export function distribuicaHipergeometrica(N: bigint, K: bigint, n: bigint, k: b
     numeradorAcumulado += termoNumerador;
   }
 
-  // Divide apenas no final para preservar precisão
+  // Divide apenas no final para preservar precisão (C-07)
   return Number(numeradorAcumulado) / Number(total);
 }
 
@@ -108,8 +112,22 @@ export function comb(n: number, k: number): bigint {
  * @param n Números sorteados (ex: 6 para Mega-Sena)
  * @param h Acertos desejados (ex: 4 para Quadra)
  * @returns Denominador arredondado "1 em X"
+ * Validação C-06: M,d,n,h inteiros >= 0, d <= M, n <= M, h <= min(d,n)
  */
 export function oneIn(M: number, d: number, n: number, h: number): bigint {
+  // C-06: validação de parâmetros
+  if (
+    !Number.isInteger(M) ||
+    !Number.isInteger(d) ||
+    !Number.isInteger(n) ||
+    !Number.isInteger(h)
+  ) {
+    throw new Error('oneIn: parâmetros devem ser inteiros');
+  }
+  if (M < 0 || d < 0 || n < 0 || h < 0) return 0n;
+  if (d > M || n > M || h < 0) return 0n;
+  if (h > Math.min(d, n)) return 0n;
+
   const ways = comb(n, h) * comb(M - n, d - h);
   const total = comb(M, d);
   if (ways === 0n) return 0n;
