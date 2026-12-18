@@ -401,8 +401,27 @@ async function executarSorteio(
   isHero: boolean,
 ): Promise<void> {
   const mod = selectMod.value;
-  const regras = modalidadePorId(mod as ModalidadeId);
-  const minDezenas = regras.dezenasSorteadas;
+
+  // Regras e validação dentro do try para que qualquer erro reabilite o botão
+  let regras: ReturnType<typeof modalidadePorId>;
+  let minDezenas: number;
+  try {
+    regras = modalidadePorId(mod as ModalidadeId);
+    minDezenas = regras.dezenasSorteadas;
+  } catch (err) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = 'alert alert-error';
+    alertDiv.setAttribute('role', 'alert');
+    const content = document.createElement('div');
+    content.className = 'alert-content';
+    const p = document.createElement('p');
+    p.className = 'alert-message';
+    p.textContent = `Modalidade inválida: ${mod}.`;
+    content.appendChild(p);
+    alertDiv.appendChild(content);
+    targetContainer.appendChild(alertDiv);
+    return;
+  }
 
   const dezenasMarcadas = Array.from(selecionadas).sort((a, b) => a - b);
   if (dezenasMarcadas.length > minDezenas) {
@@ -464,9 +483,11 @@ async function executarSorteio(
   };
 
   try {
-    // Carregar dados: caminho absoluto relativo funciona tanto no preview
-    // local (raiz) quanto em produção (subpasta /Projeto-Loteria/)
-    const dataUrl = `/data/${mod}.json`;
+    // Carregar dados: usar base URL para funcionar tanto em desenvolvimento local
+    // quanto em produção com base path (ex: /Projeto-Loteria/)
+    const baseRaw = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    const base = baseRaw ? `${baseRaw}/` : '/';
+    const dataUrl = `${base}data/${mod}.json`;
     const loadResult: LoadResult<{ concursos: { dezenas: number[]; data?: string }[] }> =
       await loadData(dataUrl);
     if (!loadResult.ok || !loadResult.data) {
@@ -688,15 +709,19 @@ btnLimparHistorico.addEventListener('click', () => {
 qInput.addEventListener('input', atualizarBotao);
 
 const outAvancado = document.getElementById('resultado-avancado') as HTMLElement;
-btn.addEventListener('click', () =>
-  executarSorteio(Math.max(1, Math.min(10, Number(qInput.value) || 3)), outAvancado, false),
-);
+if (btn) {
+  btn.addEventListener('click', () =>
+    executarSorteio(Math.max(1, Math.min(10, Number(qInput.value) || 3)), outAvancado, false),
+  );
+}
 
 // Hero: sortear 1 jogo e mostrar no hero-result
-btnSorteioHero?.addEventListener('click', () => {
-  executarSorteio(1, heroResult, true);
-  heroResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
+if (btnSorteioHero) {
+  btnSorteioHero.addEventListener('click', () => {
+    executarSorteio(1, heroResult, true);
+    heroResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
 
 btnCopiarPix?.addEventListener('click', () => {
   copiarTexto('72af7962-0cf1-4f88-8d0f-1c4a58bcde4b');

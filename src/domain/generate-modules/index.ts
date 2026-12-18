@@ -148,7 +148,11 @@ export function generateGames(
   const usarE0Final = temEstrategia ? usarE0 : true;
 
   const beta = betaFromOpcoes(opcoes);
-  const evitaCal = flag('evitaCalendario') || flag('evitaPadraoCalendario') || flag('calendario');
+  const evitaCal =
+    flag('evitaCalendario') ||
+    flag('evitaPadraoCalendario') ||
+    flag('calendario') ||
+    flag('evitaCal');
   const calibrar = flag('calibrar') || flag('calibration');
   const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
   const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
