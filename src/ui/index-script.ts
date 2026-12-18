@@ -423,7 +423,31 @@ async function executarSorteio(
     return;
   }
 
-  const dezenasMarcadas = Array.from(selecionadas).sort((a, b) => a - b);
+  let dezenasMarcadas = Array.from(selecionadas).sort((a, b) => a - b);
+
+  // AUTOSELECIONAR: se marcado e poucas dezenas selecionadas, completa automaticamente
+  // com dezenas aleatórias do universo para atingir o mínimo da modalidade
+  if (autoSelecionar.checked && dezenasMarcadas.length < minDezenas) {
+    const todas = dezenasDoUniverso(mod as ModalidadeId);
+    const jaSelecionadas = new Set(dezenasMarcadas);
+    const faltam = minDezenas - dezenasMarcadas.length;
+    let adicionadas = 0;
+    for (let i = 0; i < todas.length && adicionadas < faltam; i++) {
+      const d = todas[i]!;
+      if (!jaSelecionadas.has(d)) {
+        dezenasMarcadas.push(d);
+        jaSelecionadas.add(d);
+        adicionadas++;
+      }
+    }
+    dezenasMarcadas.sort((a, b) => a - b);
+    // Atualizar a UI para refletir a seleção automática
+    selecionadas.clear();
+    dezenasMarcadas.forEach((d) => selecionadas.add(d));
+    atualizarSelecaoInfo();
+    renderizarGrade();
+  }
+
   if (dezenasMarcadas.length > minDezenas) {
     const alertDiv = document.createElement('div');
     alertDiv.className = 'alert alert-error';
