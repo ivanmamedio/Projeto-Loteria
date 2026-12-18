@@ -148,4 +148,72 @@ describe('generate', () => {
   it('parseRequest Quina rejeita 81', () => {
     expect(() => parseRequest({ modalidade: 'quina', dezenasMarcadas: [81] })).toThrow();
   });
+
+  // C-03: E1 deve incluir todo o universo (dezenas com frequência 0 recebem peso válido)
+  it('E1 com universo completo: dezenas com frequência 0 recebem peso válido', () => {
+    // Mega-Sena: universo 1-60, histórico onde apenas dezenas 1-10 aparecem
+    // As dezenas 11-60 têm frequência 0 mas devem receber peso suavizado válido
+    const request = parseRequest({
+      modalidade: 'mega-sena',
+      dezenasMarcadas: Array.from({ length: 60 }, (_, i) => i + 1), // universo completo 1-60
+      opcoes: {
+        estrategia: 'E1',
+        janela: 10, // janela pequena: apenas 10 concursos
+        filtros: false,
+        diversificar: false,
+        evitaCalendario: false,
+        concursos: Array.from({ length: 10 }, (_, i) => {
+          const base = (i % 10) + 1;
+          return Array.from({ length: 6 }, (_, j) => ((base + j - 1) % 10) + 1);
+        }),
+      },
+    });
+
+    const games = generateGames(request, 1, mulberry32(42));
+
+    expect(games).toHaveLength(1);
+    expect(games.meta).toBeDefined();
+    expect(games.meta.estrategiasAtivas).toContain('E1 (frequência)');
+    expect(games.meta.dezenasMarcadas).toBe(60); // universo completo
+
+    // Verificar que o jogo gerado contém dezenas válidas do universo
+    const jogo = games[0]!;
+    expect(jogo.dezenas).toHaveLength(6);
+    expect(new Set(jogo.dezenas).size).toBe(6);
+    for (const d of jogo.dezenas) {
+      expect(d).toBeGreaterThanOrEqual(1);
+      expect(d).toBeLessThanOrEqual(60);
+    }
+  });
+
+  // C-03: E1 deve funcionar mesmo com histórico vazio (pesos uniformes suavizados)
+  it('E1 com histórico vazio: pesos uniformes suavizados para todo universo', () => {
+    const request = parseRequest({
+      modalidade: 'mega-sena',
+      dezenasMarcadas: Array.from({ length: 60 }, (_, i) => i + 1),
+      opcoes: {
+        estrategia: 'E1',
+        janela: 100,
+        filtros: false,
+        diversificar: false,
+        evitaCalendario: false,
+        concursos: [],
+      },
+    });
+
+    const games = generateGames(request, 1, mulberry32(123));
+
+    expect(games).toHaveLength(1);
+    expect(games.meta.estrategiasAtivas).toContain('E1 (frequência)');
+
+    // Com histórico vazio, todos devem ter frequência 0 → pesos uniformes (suavizados)
+    // O jogo ainda deve ser válido
+    const jogo = games[0]!;
+    expect(jogo.dezenas).toHaveLength(6);
+    expect(new Set(jogo.dezenas).size).toBe(6);
+    for (const d of jogo.dezenas) {
+      expect(d).toBeGreaterThanOrEqual(1);
+      expect(d).toBeLessThanOrEqual(60);
+    }
+  });
 });
