@@ -830,7 +830,9 @@ function holmBonferroni(pValues: number[], alpha: number): boolean[] {
   return rejected;
 }
 
-/** Monte Carlo calibration of critical values under H0 (iid draws) */
+/** Monte Carlo calibration of critical values under H0 (iid draws)
+ * C-11: Otimizado com cache, Fisher-Yates shuffle e estrutura otimizada
+ */
 function calibrarLimiaresMC(
   universo: number,
   k: number,
@@ -843,37 +845,105 @@ function calibrarLimiaresMC(
   ksThresholds: { p05: number; p01: number };
   ljungBoxThresholds: { stat05: number; stat01: number };
 } {
+  // C-11: Cache key para evitar recálculo desnecessário
+  const cacheKey = `calibrarLimiaresMC:${universo}:${k}:${nConcursos}:${nDezenas}:${replicas}:${seed}:v1`;
+
+  // Try cache first (works in both browser and Node.js)
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      // Client-side cache
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        return JSON.parse(cached);
+      }
+    } else {
+      // Server-side cache (module-level)
+      const globalCache = (globalThis as Record<string, unknown>).__calibrarLimiaresMCCache as
+        | Record<
+            string,
+            {
+              runsThresholds: { p05: number; p01: number };
+              ksThresholds: { p05: number; p01: number };
+              ljungBoxThresholds: { stat05: number; stat01: number };
+            }
+          >
+        | undefined;
+      if (globalCache?.[cacheKey]) {
+        return globalCache[cacheKey] as {
+          runsThresholds: { p05: number; p01: number };
+          ksThresholds: { p05: number; p01: number };
+          ljungBoxThresholds: { stat05: number; stat01: number };
+        };
+      }
+    }
+  } catch {
+    // Ignore cache errors, proceed to computation
+  }
+
   const rng = mulberry32(seed);
   const min = universo === 100 ? 0 : 1;
   const universoArr = Array.from({ length: universo }, (_, i) => min + i);
 
+  // Pré-alocar arrays para evitar re-alocação
   const runsZScores: number[] = [];
   const ksDValues: number[] = [];
   const ljungBoxStats: number[] = [];
 
+  // Pré-alocar array de pool para Fisher-Yates
+  const pool = new Array(universo);
+  const sorteio = new Array(k);
+
   for (let r = 0; r < replicas; r++) {
     const histSim: number[][] = [];
+
+    // Gerar todos os sorteios da réplica
     for (let i = 0; i < nConcursos; i++) {
-      const pool = [...universoArr];
-      const sorteio: number[] = [];
+      // C-11: Fisher-Yates shuffle parcial O(k) em vez de O(universo × k) com splice
+      // Copiar universoArr para pool
+      for (let u = 0; u < universo; u++) pool[u] = universoArr[u];
+
+      // Fisher-Yates parcial: apenas k primeiros elementos
       for (let j = 0; j < k; j++) {
-        const idx = Math.floor(rng() * pool.length);
-        const item = pool.splice(idx, 1)[0];
-        if (item !== undefined) sorteio.push(item);
+        const idx = j + Math.floor(rng() * (universo - j));
+        const temp = pool[j];
+        pool[j] = pool[idx];
+        pool[idx] = temp;
+        sorteio[j] = pool[j]!;
       }
-      sorteio.sort((a, b) => a - b);
-      histSim.push(sorteio);
+
+      // Copiar e ordenar apenas os k elementos
+      const sorteioOrdenado = sorteio.slice(0, k).sort((a, b) => a - b);
+      histSim.push(sorteioOrdenado);
     }
 
+    // Pré-computar presença de cada dezena em cada sorteio (bitmask ou array de booleanos)
+    // Para evitar histSim.map(s => s.includes(dezena)) O(nDezenas × nConcursos × k)
+    const dezenaPresenca: boolean[][] = Array.from({ length: nDezenas }, () =>
+      new Array(nConcursos).fill(false),
+    );
+
+    for (let i = 0; i < nConcursos; i++) {
+      const sorteio = histSim[i]!;
+      for (let j = 0; j < k; j++) {
+        const dezena = sorteio[j]!;
+        const idx = dezena - min;
+        if (idx >= 0 && idx < nDezenas) {
+          dezenaPresenca[idx]![i] = true;
+        }
+      }
+    }
+
+    // Processar cada dezena usando os dados pré-computados
     for (let d = 0; d < nDezenas; d++) {
-      const dezena = min + d;
-      const sequencia: number[] = histSim.map((s) => (s.includes(dezena) ? 1 : 0));
-      const n = sequencia.length;
-      const n1 = sequencia.reduce((a, b) => a + b, 0);
+      const presenca = dezenaPresenca[d]!;
+
+      // Runs test
+      const n = presenca.length;
+      const n1 = presenca.reduce((a, b) => a + (b ? 1 : 0), 0);
       const n0 = n - n1;
       if (n1 > 0 && n0 > 0) {
         let runs = 1;
-        for (let i = 1; i < n; i++) if (sequencia[i] !== sequencia[i - 1]) runs++;
+        for (let i = 1; i < n; i++) if (presenca[i] !== presenca[i - 1]) runs++;
         const expected = (2 * n1 * n0) / n + 1;
         const variance = (2 * n1 * n0 * (2 * n1 * n0 - n)) / (n * n * (n - 1));
         const std = Math.sqrt(variance);
@@ -881,16 +951,16 @@ function calibrarLimiaresMC(
         runsZScores.push(Math.abs(z));
       }
 
+      // Gaps
       const gaps: number[] = [];
       let ultima = -1;
       for (let i = 0; i < nConcursos; i++) {
-        const sorteio = histSim[i];
-        if (!sorteio) continue;
-        if (sorteio.includes(dezena)) {
+        if (presenca[i]) {
           if (ultima >= 0) gaps.push(i - ultima - 1);
           ultima = i;
         }
       }
+
       if (gaps.length > 10) {
         const p = k / universo;
         const cdfGeo = (x: number) => 1 - (1 - p) ** (x + 1);
@@ -940,9 +1010,44 @@ function calibrarLimiaresMC(
   const p05 = (arr: number[]): number => (arr.length > 0 ? arr[Math.floor(arr.length * 0.95)]! : 0);
   const p01 = (arr: number[]): number => (arr.length > 0 ? arr[Math.floor(arr.length * 0.99)]! : 0);
 
-  return {
+  const result = {
     runsThresholds: { p05: p05(runsZScores), p01: p01(runsZScores) },
     ksThresholds: { p05: p05(ksDValues), p01: p01(ksDValues) },
     ljungBoxThresholds: { stat05: p05(ljungBoxStats), stat01: p01(ljungBoxStats) },
   };
+
+  // C-11: Salvar no cache
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem(cacheKey, JSON.stringify(result));
+    } catch {
+      // Ignore cache errors
+    }
+  } else {
+    const globalCache = (globalThis as Record<string, unknown>).__calibrarLimiaresMCCache as
+      | Record<
+          string,
+          {
+            runsThresholds: { p05: number; p01: number };
+            ksThresholds: { p05: number; p01: number };
+            ljungBoxThresholds: { stat05: number; stat01: number };
+          }
+        >
+      | undefined;
+    if (!globalCache) {
+      (globalThis as Record<string, unknown>).__calibrarLimiaresMCCache = {};
+    }
+    (
+      (globalThis as Record<string, unknown>).__calibrarLimiaresMCCache as Record<
+        string,
+        {
+          runsThresholds: { p05: number; p01: number };
+          ksThresholds: { p05: number; p01: number };
+          ljungBoxThresholds: { stat05: number; stat01: number };
+        }
+      >
+    )[cacheKey] = result;
+  }
+
+  return result;
 }
