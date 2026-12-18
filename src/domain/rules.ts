@@ -152,28 +152,31 @@ export function dezenasDoUniverso(id: ModalidadeId): number[] {
   return Array.from({ length: max - min + 1 }, (_, i) => min + i);
 }
 
-// Spec-aligned rules table (reference implementation from tasks_loteria.md §5.6)
-export const RULES = {
-  'mega-sena': {
-    name: 'Mega-Sena',
-    min: 1,
-    max: 60,
-    drawSize: 6,
-    bet: { min: 6, max: 20, default: 6 },
-  },
-  lotofacil: {
-    name: 'Lotofácil',
-    min: 1,
-    max: 25,
-    drawSize: 15,
-    bet: { min: 15, max: 20, default: 15 },
-  },
-  quina: { name: 'Quina', min: 1, max: 80, drawSize: 5, bet: { min: 5, max: 15, default: 5 } },
-  lotomania: {
-    name: 'Lotomania',
-    min: 0,
-    max: 99,
-    drawSize: 20,
-    bet: { min: 50, max: 50, default: 50 },
-  },
-} as const;
+/**
+ * Retorna regras simplificadas derivadas de MODALIDADES (fonte única).
+ * Usado para cálculos de probabilidade que precisam formato compacto.
+ */
+export function getRulesSpec() {
+  return MODALIDADES.reduce(
+    (acc, m) => {
+      acc[m.id] = {
+        name: m.nome,
+        min: m.id === 'lotomania' ? 0 : 1,
+        max: m.universo,
+        drawSize: m.dezenasSorteadas,
+        bet: { min: m.minDezenas, max: m.maxDezenas, default: m.minDezenas },
+      };
+      return acc;
+    },
+    {} as Record<
+      ModalidadeId,
+      {
+        name: string;
+        min: number;
+        max: number;
+        drawSize: number;
+        bet: { min: number; max: number; default: number };
+      }
+    >,
+  );
+}
