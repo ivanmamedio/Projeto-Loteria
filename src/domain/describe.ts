@@ -48,12 +48,28 @@ export function descreverJogo(
   // P(X = dezenasSorteadas) = C(dezenasSorteadas, dezenasSorteadas) * C(universo - dezenasSorteadas, aposta - dezenasSorteadas) / C(universo, aposta)
   // Usar tamanhoAposta se fornecido, senão minDezenas da modalidade (tamanho padrão da aposta)
   const aposta = tamanhoAposta ?? modalidade.minDezenas;
-  const denominador = oneIn(
-    modalidade.universo,
-    aposta,
-    modalidade.dezenasSorteadas,
-    modalidade.dezenasSorteadas,
-  );
+
+  // Lotomania tem DOIS prêmios máximos: 20 acertos E 0 acertos
+  // Para outras modalidades, apenas o acerto máximo
+  let denominador: bigint;
+  if (modalidade.id === 'lotomania') {
+    // P(20 acertos) + P(0 acertos)
+    const p20 = oneIn(
+      modalidade.universo,
+      aposta,
+      modalidade.dezenasSorteadas,
+      modalidade.dezenasSorteadas,
+    );
+    const p0 = oneIn(modalidade.universo, aposta, modalidade.dezenasSorteadas, 0);
+    denominador = p20 + p0;
+  } else {
+    denominador = oneIn(
+      modalidade.universo,
+      aposta,
+      modalidade.dezenasSorteadas,
+      modalidade.dezenasSorteadas,
+    );
+  }
   const probabilidade = denominador > 0n ? `1 em ${denominador.toLocaleString('pt-BR')}` : '—';
 
   // Análise de Fibonacci (educativa, não altera probabilidade)
@@ -85,7 +101,11 @@ export function descreverJogo(
     }
   }
 
-  const resumo = `Jogo com ${jogo.dezenas.length} dezenas (${pares} pares, ${impares} ímpares) · Soma: ${soma} · Maior sequência: ${maxSeq} · ${fibInfo} · Probabilidade de acertar todas: ${probabilidade}. Isto descreve o jogo; não altera sua probabilidade.`;
+  const probabilidadeTexto =
+    modalidade.id === 'lotomania'
+      ? `Probabilidade de prêmio máximo (20 ou 0 acertos): ${probabilidade}`
+      : `Probabilidade de acertar todas: ${probabilidade}`;
+  const resumo = `Jogo com ${jogo.dezenas.length} dezenas (${pares} pares, ${impares} ímpares) · Soma: ${soma} · Maior sequência: ${maxSeq} · ${fibInfo} · ${probabilidadeTexto}. Isto descreve o jogo; não altera sua probabilidade.`;
 
   return {
     jogo: {
