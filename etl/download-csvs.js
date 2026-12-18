@@ -2,8 +2,11 @@
 /**
  * Download CSVs atualizados das loterias da CAIXA (via LotoAgora)
  * 
- * Uso: npm run data:download
- *      ou: node etl/download-csvs.js
+ * Uso: 
+ *   npm run data:download                    # modo interativo
+ *   npm run data:download -- --yes           # modo não-interativo (CI)
+ *   node etl/download-csvs.js --yes          # modo não-interativo
+ *   node etl/download-csvs.js --help         # ajuda
  * 
  * Fontes:
  * - https://lotoagora.com.br/downloads/ (derivado da API CAIXA)
@@ -121,7 +124,41 @@ async function downloadFile(file) {
   }
 }
 
+function parseArgs(args) {
+  return {
+    yes: args.includes('--yes') || args.includes('-y'),
+    help: args.includes('--help') || args.includes('-h'),
+  };
+}
+
+function printHelp() {
+  console.log(`
+╔═══════════════════════════════════════════════════════════╗
+║  Atualizador de Dados das Loterias (CAIXA/LotoAgora)     ║
+╚═══════════════════════════════════════════════════════════╝
+
+Uso:
+  node etl/download-csvs.js [opções]
+
+Opções:
+  --yes, -y      Modo não-interativo (não pergunta confirmação)
+  --help, -h     Mostra esta ajuda
+
+Exemplos:
+  npm run data:download              # interativo
+  npm run data:download -- --yes     # CI/automatizado
+  node etl/download-csvs.js --yes    # direto no CI
+`);
+}
+
 async function main() {
+  const { yes, help } = parseArgs(process.argv.slice(2));
+  
+  if (help) {
+    printHelp();
+    process.exit(0);
+  }
+
   console.log('╔══════════════════════════════════════════════════════════╗');
   console.log('║  Atualizador de Dados das Loterias (CAIXA/LotoAgora)     ║');
   console.log('╚══════════════════════════════════════════════════════════╝');
@@ -145,16 +182,20 @@ async function main() {
     }
   }
 
-  // Perguntar confirmação
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await new Promise((resolve) => {
-    rl.question('\n❓ Continuar com download? (s/N): ', resolve);
-  });
-  rl.close();
+  // Perguntar confirmação (apenas se não --yes)
+  if (!yes) {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = await new Promise((resolve) => {
+      rl.question('\n❓ Continuar com download? (s/N): ', resolve);
+    });
+    rl.close();
 
-  if (answer.toLowerCase() !== 's' && answer.toLowerCase() !== 'sim') {
-    console.log('❌ Cancelado pelo usuário');
-    process.exit(0);
+    if (answer.toLowerCase() !== 's' && answer.toLowerCase() !== 'sim') {
+      console.log('❌ Cancelado pelo usuário');
+      process.exit(0);
+    }
+  } else {
+    console.log('\n🤖 Modo não-interativo (--yes): prosseguindo automaticamente');
   }
 
   console.log('\n🚀 Iniciando downloads...\n');
