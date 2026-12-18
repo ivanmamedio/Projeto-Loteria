@@ -680,12 +680,22 @@ btnLimparGrade.addEventListener('click', () => {
 });
 
 btnSelecionarTodos.addEventListener('click', () => {
-  for (const d of dezenasDoUniverso(selectMod.value as ModalidadeId)) {
-    selecionadas.add(d);
+  const mod = selectMod.value as ModalidadeId;
+  const regras = modalidadePorId(mod);
+  const universo = dezenasDoUniverso(mod);
+  // Seleciona até o máximo permitido para a aposta (maxDezenas), não o universo inteiro
+  const maxSelecao = regras.maxDezenas;
+  for (let i = 0; i < maxSelecao && i < universo.length; i++) {
+    const dezena = universo[i];
+    if (dezena !== undefined) selecionadas.add(dezena);
   }
   for (const el of grade.querySelectorAll('.number-btn')) {
-    el.classList.add('selected');
-    el.setAttribute('aria-pressed', 'true');
+    const btnEl = el as HTMLElement;
+    const valor = Number(btnEl.dataset.value);
+    if (selecionadas.has(valor)) {
+      btnEl.classList.add('selected');
+      btnEl.setAttribute('aria-pressed', 'true');
+    }
   }
   atualizarSelecaoInfo();
 });
