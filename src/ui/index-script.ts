@@ -225,9 +225,18 @@ function atualizarBotao(): void {
   const regras = modalidadePorId(mod as ModalidadeId);
   const min = regras.minDezenas;
   const selectedCount = selecionadas.size;
-  const remaining = min - selectedCount;
-  btn.textContent = `Gerar ${qInput.value} jogo${Number(qInput.value) > 1 ? 's' : ''}${selectedCount < min ? ` (faltam ${remaining} dezenas)` : ''}`;
-  btn.disabled = selectedCount > min;
+
+  // Botão habilitado se:
+  // - seleção automática ligada (completa automaticamente), OU
+  // - seleção manual >= mínimo, OU
+  // - pool vazio mas auto ligado (será preenchido com universo)
+  const autoOn = autoSelecionar.checked;
+  const hasMinManual = selectedCount >= min;
+  const canGenerate = autoOn || hasMinManual;
+
+  const remaining = selectedCount < min ? min - selectedCount : 0;
+  btn.textContent = `Gerar ${qInput.value} jogo${Number(qInput.value) > 1 ? 's' : ''}${remaining > 0 ? ` (faltam ${remaining} dezenas)` : ''}`;
+  btn.disabled = !canGenerate;
 }
 
 function criarGameCard(
@@ -385,10 +394,40 @@ function copiarTexto(texto: string): void {
   });
 }
 
+type GenerationMode = 'quick' | 'advanced';
+
+function resolveCandidatePool(
+  modalidade: ModalidadeId,
+  mode: GenerationMode,
+  selected: readonly number[],
+  autoSelect: boolean,
+): number[] {
+  const regras = modalidadePorId(modalidade);
+  const minDezenas = regras.minDezenas;
+  const universo = dezenasDoUniverso(modalidade);
+
+  if (mode === 'quick') {
+    // Modo rápido: sempre usa universo completo, ignora seleção manual
+    return universo;
+  }
+
+  // Modo avançado
+  const marcadas = [...selected].sort((a, b) => a - b);
+  if (marcadas.length >= minDezenas) {
+    return marcadas;
+  }
+  if (autoSelect) {
+    return universo;
+  }
+  // Sem seleção suficiente e auto desligado - erro será tratado no chamador
+  return marcadas;
+}
+
 async function executarSorteio(
   q: number,
   targetContainer: HTMLElement,
   isHero: boolean,
+  mode: GenerationMode = 'advanced',
 ): Promise<void> {
   const mod = selectMod.value;
 
@@ -413,14 +452,16 @@ async function executarSorteio(
     return;
   }
 
-  // Pool de candidatas: as dezenas marcadas (se houver o mínimo) ou o universo inteiro.
-  const marcadas = Array.from(selecionadas).sort((a, b) => a - b);
-  let dezenasMarcadas: number[];
-  if (marcadas.length >= minDezenas) {
-    dezenasMarcadas = marcadas;
-  } else if (autoSelecionar.checked) {
-    dezenasMarcadas = dezenasDoUniverso(mod as ModalidadeId);
-  } else {
+  // Resolver pool de candidatas baseado no modo
+  const dezenasMarcadas = resolveCandidatePool(
+    mod as ModalidadeId,
+    mode,
+    Array.from(selecionadas),
+    autoSelecionar.checked,
+  );
+
+  // Validar pool mínimo (apenas para modo avançado; modo rápido sempre tem universo)
+  if (mode === 'advanced' && dezenasMarcadas.length < minDezenas && !autoSelecionar.checked) {
     const alertDiv = document.createElement('div');
     alertDiv.className = 'alert alert-error';
     alertDiv.setAttribute('role', 'alert');
@@ -429,22 +470,6 @@ async function executarSorteio(
     const p = document.createElement('p');
     p.className = 'alert-message';
     p.textContent = `Selecione pelo menos ${minDezenas} dezenas ou marque "Seleção automática" para completar.`;
-    content.appendChild(p);
-    alertDiv.appendChild(content);
-    targetContainer.appendChild(alertDiv);
-    return;
-  }
-
-  // Validar máximo de dezenas permitidas (aposta máxima da modalidade)
-  if (dezenasMarcadas.length > regras.maxDezenas) {
-    const alertDiv = document.createElement('div');
-    alertDiv.className = 'alert alert-error';
-    alertDiv.setAttribute('role', 'alert');
-    const content = document.createElement('div');
-    content.className = 'alert-content';
-    const p = document.createElement('p');
-    p.className = 'alert-message';
-    p.textContent = `Você selecionou ${dezenasMarcadas.length} dezenas, mas o máximo para ${mod} é ${regras.maxDezenas}.`;
     content.appendChild(p);
     alertDiv.appendChild(content);
     targetContainer.appendChild(alertDiv);
@@ -492,14 +517,22 @@ async function executarSorteio(
     }
     const concursos = loadResult.data.concursos.map((c) => c.dezenas);
 
+    // Modo rápido usa E1 (frequência histórica); modo avançado usa estratégia selecionada
+    const estrategiaGeracao =
+      mode === 'quick'
+        ? 'E1'
+        : estrategia.value === 'combinado'
+          ? ['E1', 'E3', 'E4']
+          : estrategia.value;
+
     const resultado = await generate(
       {
         modalidade: mod as ModalidadeId,
         dezenasMarcadas,
         opcoes: {
-          estrategia: estrategia.value === 'combinado' ? ['E1', 'E3', 'E4'] : estrategia.value,
-          filtros: filtros.checked,
-          diversificar: diversificar.checked,
+          estrategia: estrategiaGeracao,
+          filtros: mode === 'quick' ? false : filtros.checked, // E4 não faz sentido com q=1
+          diversificar: mode === 'quick' ? false : diversificar.checked,
           evitaCal: evitaCal.checked,
           padroes: (document.getElementById('padroes') as HTMLInputElement)?.checked ?? false,
           janela: Math.max(1, Number(janela.value) || 100),
@@ -681,13 +714,11 @@ btnLimparGrade.addEventListener('click', () => {
 
 btnSelecionarTodos.addEventListener('click', () => {
   const mod = selectMod.value as ModalidadeId;
-  const regras = modalidadePorId(mod);
   const universo = dezenasDoUniverso(mod);
-  // Seleciona até o máximo permitido para a aposta (maxDezenas), não o universo inteiro
-  const maxSelecao = regras.maxDezenas;
-  for (let i = 0; i < maxSelecao && i < universo.length; i++) {
-    const dezena = universo[i];
-    if (dezena !== undefined) selecionadas.add(dezena);
+  // "Marcar todos" seleciona o universo inteiro de candidatas (pool completo)
+  // O gerador escolherá apenas minDezenas por jogo
+  for (const dezena of universo) {
+    selecionadas.add(dezena);
   }
   for (const el of grade.querySelectorAll('.number-btn')) {
     const btnEl = el as HTMLElement;
@@ -719,14 +750,20 @@ qInput.addEventListener('input', atualizarBotao);
 const outAvancado = document.getElementById('resultado-avancado') as HTMLElement;
 if (btn) {
   btn.addEventListener('click', () =>
-    executarSorteio(Math.max(1, Math.min(10, Number(qInput.value) || 3)), outAvancado, false),
+    executarSorteio(
+      Math.max(1, Math.min(10, Number(qInput.value) || 3)),
+      outAvancado,
+      false,
+      'advanced',
+    ),
   );
 }
 
 // Hero: sortear 1 jogo e mostrar no hero-result
+// Modo rápido: usa universo completo + estratégia E1 (frequência histórica)
 if (btnSorteioHero) {
   btnSorteioHero.addEventListener('click', () => {
-    executarSorteio(1, heroResult, true);
+    executarSorteio(1, heroResult, true, 'quick');
     heroResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 }
