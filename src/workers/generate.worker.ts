@@ -95,7 +95,6 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
         { modalidade, dezenasMarcadas, opcoes },
         quantidade,
         seed,
-        0,
         (progress: ProgressData) => {
           log('[Worker] Progresso:', progress);
           self.postMessage({ type: 'progress', progress } as WorkerResponse);

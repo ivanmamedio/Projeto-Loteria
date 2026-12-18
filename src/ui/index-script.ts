@@ -74,7 +74,7 @@ async function generate(
   // Yield to event loop
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  const generatedGames = generateGames(request, quantidade, rng, 0, onProgress);
+  const generatedGames = generateGames(request, quantidade, rng, onProgress);
 
   onProgress?.({ phase: 'complete', progress: 100, message: 'Concluído' });
 

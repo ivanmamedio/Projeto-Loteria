@@ -30,79 +30,46 @@ export type ProgressCallback = (progress: {
   stats?: { tentativas: number; aceitos: number; jogosGerados: number };
 }) => void;
 
-export function generateGames(
+/** Tipo para informações de fallback */
+interface FallbackInfo {
+  removidos: Array<'E3' | 'E4' | 'calendario'>;
+  motivo: string;
+  profundidade: number;
+  taxaAceitacaoOriginal?: number;
+  estrategiasAtivasAntes?: string[];
+}
+
+/** Calcula capacidade combinatória: C(n, k) - quantos jogos distintos possíveis */
+function capacidadeCombinatoria(n: number, k: number): number {
+  if (k > n || k < 0) return 0;
+  if (k === 0 || k === n) return 1;
+  // Usar multiplicação/divisão iterativa para evitar overflow
+  let resultado = 1;
+  const kk = k > n - k ? n - k : k;
+  for (let i = 1; i <= kk; i++) {
+    resultado = Math.floor((resultado * (n - kk + i)) / i);
+    if (resultado > 1e12) return 1e12; // Cap para evitar números gigantes
+  }
+  return resultado;
+}
+
+/** Executa uma iteração de geração com opções específicas, retorna jogos + metadados + fallbacks desta iteração */
+function executarGeracao(
   request: GameRequest,
-  quantidade?: number,
-  rngOrSeed: IRandom | number = mulberry32(newSeed()),
-  _fallbackDepth = 0,
+  opcoes: Record<string, unknown> | undefined,
+  q: number,
+  rng: IRandom,
+  dezenasValidas: number[],
+  tamanho: number,
+  modalidade: ReturnType<typeof modalidadePorId>,
+  windowed: number[][],
   onProgress?: ProgressCallback,
-): Game[] & {
+): {
   games: Game[];
-  meta: {
-    algorithmVersion: string;
-    seed: number;
-    janela: number;
-    taxaAceitacao: number;
-    estrategiasAtivas: string[];
-    tamanhoAposta: number;
-    dezenasMarcadas: number;
-    universo: number;
-    tentativas: number;
-    jogosGerados: number;
-    cacheHits: number;
-    cacheSize: number;
-    fallbackDepth: number;
-    fallback?: Array<{
-      removidos: Array<'E3' | 'E4' | 'calendario'>;
-      motivo: string;
-      profundidade: number;
-    }>;
-    calibracao?: {
-      brierScore: number;
-      ece: number;
-      interpretacao: string;
-      bins: number;
-      amostras: number;
-    };
-  };
+  tentativas: number;
+  aceitos: number;
+  fallbacksDestaIteracao: FallbackInfo[];
 } {
-  // Previne recursão infinita
-  if (_fallbackDepth > 2) {
-    throw new Error('Limite de fallbacks excedido.');
-  }
-
-  const modalidade = modalidadePorId(request.modalidade);
-
-  const dezenasValidas = request.dezenasMarcadas.filter(
-    (d) => d >= minUniverso(modalidade.id) && d <= maxUniverso(modalidade.id),
-  );
-
-  const tamanho = request.tamanhoAposta ?? modalidade.minDezenas;
-  if (dezenasValidas.length < tamanho) {
-    throw new Error('Número insuficiente de dezenas para gerar jogo.');
-  }
-
-  const q = quantidade ?? request.quantidade ?? 3;
-  if (!Number.isInteger(q) || q < 1 || q > 10) {
-    throw new Error('Quantidade inválida (1 a 10).');
-  }
-
-  let rng: IRandom;
-  let seed: number;
-  let seedExterno = false;
-  if (typeof rngOrSeed === 'number') {
-    seed = rngOrSeed;
-    rng = mulberry32(seed);
-  } else {
-    rng = rngOrSeed;
-    // Quando um IRandom é passado externamente, não temos acesso ao seed original.
-    // Marcamos com -1 para indicar seed externo.
-    seed = -1;
-    seedExterno = true;
-  }
-
-  const opcoes = request.opcoes as Record<string, unknown> | undefined;
-
   const estrategiaTokens = asStringArray(
     opt(opcoes, 'estrategia', 'strategy', 'metodo', 'method', 'modo', 'mode', 'E'),
   );
@@ -110,6 +77,15 @@ export function generateGames(
     const v = opt(opcoes, k);
     return v === true || v === 1 || v === '1' || v === 'true';
   };
+
+  const beta = betaFromOpcoes(opcoes);
+  const evitaCal =
+    flag('evitaCalendario') ||
+    flag('evitaPadraoCalendario') ||
+    flag('calendario') ||
+    flag('evitaCal');
+  const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
+  const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
 
   const usarE0 =
     flag('E0') ||
@@ -143,40 +119,8 @@ export function generateGames(
     flag('diversify') ||
     estrategiaTokens.some((t) => t === 'e4' || t === 'diversificar' || t === 'diversify');
 
-  // E0 é o padrão quando nenhuma estratégia é explicitamente solicitada
   const temEstrategia = usarE0 || usarE1 || usarE2 || usarE3 || usarE4;
   const usarE0Final = temEstrategia ? usarE0 : true;
-
-  const beta = betaFromOpcoes(opcoes);
-  const evitaCal =
-    flag('evitaCalendario') ||
-    flag('evitaPadraoCalendario') ||
-    flag('calendario') ||
-    flag('evitaCal');
-  const calibrar = flag('calibrar') || flag('calibration');
-  const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
-  const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
-
-  const janelaReq = (() => {
-    const v = opt(opcoes, 'janela', 'window', 'N', 'janelaConcursos');
-    if (typeof v === 'number' && Number.isFinite(v) && v > 0) return Math.floor(v);
-    if (typeof v === 'string') {
-      const n = Number(v);
-      if (Number.isFinite(n) && n > 0) return Math.floor(n);
-    }
-    return 100;
-  })();
-
-  const concursos = extractConcursos(opcoes);
-
-  // Janela fixa (sem adaptação): em sorteio honesto, nenhuma janela supera o uniforme
-  const janelaFinal = janelaReq;
-
-  const windowed = concursos ? ultimosN(concursos, janelaFinal) : [];
-  const janelaUsada = windowed.length > 0 ? windowed.length : janelaFinal;
-
-  // Progress: pesos calculados
-  onProgress?.({ phase: 'weights', progress: 10, message: 'Calculando pesos das dezenas...' });
 
   const { weights } = calculateWeights(
     dezenasValidas,
@@ -212,15 +156,7 @@ export function generateGames(
   let games: Game[] = [];
   let tentativas = 0;
   let aceitos = 0;
-
-  // Rastrear fallbacks aplicados (declarado aqui para ser acessível em ambos os ramos)
-  type FallbackInfo = {
-    aplicado: boolean;
-    removidos: Array<'E3' | 'E4' | 'calendario'>;
-    motivo: string;
-    taxaAceitacaoOriginal?: number;
-  };
-  const fallbacksAplicados: FallbackInfo[] = [];
+  const fallbacksDestaIteracao: FallbackInfo[] = [];
 
   if (!usarE4) {
     // Modo simples: gera jogos diretamente
@@ -244,67 +180,42 @@ export function generateGames(
     aceitos = result.aceitos;
 
     // Fallback: se filtros muito restritivos impedem geração, relaxa filtros
-    if (games.length < q && (filtrosAtivos || evitaCal) && _fallbackDepth < 2) {
+    if (games.length < q && (filtrosAtivos || evitaCal)) {
       const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
-      console.warn('[generate] Filtros muito restritivos, tentando sem E3/EvitaCal...');
-      fallbacksAplicados.push({
-        aplicado: true,
+      const estrategiasAntes = [
+        usarE0Final && 'E0 (uniforme)',
+        usarE1 && 'E1 (frequência)',
+        usarE2 && 'E2 (atraso)',
+        usarE3 && 'E3 (filtros)',
+        usarE4 && 'E4 (diversificação)',
+      ].filter(Boolean) as string[];
+      fallbacksDestaIteracao.push({
         removidos: ['E3', 'calendario'],
         motivo:
           'Filtros de equilíbrio (E3) e/ou evitaCalendario impediram a geração de jogos suficientes',
+        profundidade: 0,
         taxaAceitacaoOriginal: taxaOriginal,
+        estrategiasAtivasAntes: estrategiasAntes,
       });
-      const estrategiaOriginal = opcoes?.estrategia;
-      const estrategiaFiltrada = Array.isArray(estrategiaOriginal)
-        ? estrategiaOriginal.filter((e) => {
-            const s = String(e).toLowerCase();
-            return !s.includes('e3') && !s.includes('filtro') && !s.includes('equil');
-          })
-        : estrategiaOriginal;
-      return generateGames(
-        {
-          ...request,
-          opcoes: {
-            ...(opcoes ?? {}),
-            filtros: false,
-            evitaCalendario: false,
-            diversificar: false,
-            estrategia: estrategiaFiltrada,
-          },
-        },
-        quantidade,
-        rng,
-        _fallbackDepth + 1,
-        onProgress,
-      );
     }
 
-    // Último recurso: gera sem nenhum filtro (E0) - sempre tenta, sem limite de profundidade
+    // Último recurso: gera sem nenhum filtro (E0)
     if (games.length < q) {
       const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
-      console.warn('[generate] Fallback final: gerando sem filtros (E0)...');
-      fallbacksAplicados.push({
-        aplicado: true,
+      const estrategiasAntes = [
+        usarE0Final && 'E0 (uniforme)',
+        usarE1 && 'E1 (frequência)',
+        usarE2 && 'E2 (atraso)',
+        usarE3 && 'E3 (filtros)',
+        usarE4 && 'E4 (diversificação)',
+      ].filter(Boolean) as string[];
+      fallbacksDestaIteracao.push({
         removidos: ['E3', 'E4', 'calendario'],
         motivo: 'Todos os filtros e diversificação removidos; geração em modo uniforme (E0)',
+        profundidade: 0,
         taxaAceitacaoOriginal: taxaOriginal,
+        estrategiasAtivasAntes: estrategiasAntes,
       });
-      return generateGames(
-        {
-          ...request,
-          opcoes: {
-            ...(opcoes ?? {}),
-            estrategia: 'E0',
-            filtros: false,
-            diversificar: false,
-            evitaCalendario: false,
-          },
-        },
-        quantidade,
-        rng,
-        _fallbackDepth + 1,
-        onProgress,
-      );
     }
   } else {
     // E4: modo diversificação — precisa de mais tentativas pois filtra candidatos
@@ -324,60 +235,212 @@ export function generateGames(
     tentativas = result.tentativas;
     aceitos = result.aceitos;
 
-    // Fallback: se não conseguiu gerar candidatos com E4, tenta sem E4
-    if (pool.length === 0) {
-      if (_fallbackDepth >= 2) {
-        throw new Error('Não foi possível gerar jogos mesmo com fallbacks.');
-      }
+    // G-06: Verificar capacidade combinatória ANTES de tentar E4
+    const capacidade = capacidadeCombinatoria(pool.length, tamanho);
+    if (capacidade < q) {
       const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
-      console.warn('[generate] E4 falhou, tentando sem diversificação...');
-      fallbacksAplicados.push({
-        aplicado: true,
+      const estrategiasAntes = [
+        usarE0Final && 'E0 (uniforme)',
+        usarE1 && 'E1 (frequência)',
+        usarE2 && 'E2 (atraso)',
+        usarE3 && 'E3 (filtros)',
+        usarE4 && 'E4 (diversificação)',
+      ].filter(Boolean) as string[];
+      fallbacksDestaIteracao.push({
         removidos: ['E4'],
-        motivo: 'Diversificação (E4) não conseguiu gerar candidatos válidos',
+        motivo: `Pool de ${pool.length} candidatos não tem combinações distintas suficientes (C(${pool.length}, ${tamanho}) = ${capacidade} < ${q} jogos solicitados)`,
+        profundidade: 0,
         taxaAceitacaoOriginal: taxaOriginal,
+        estrategiasAtivasAntes: estrategiasAntes,
       });
-      const estrategiaOriginal = opcoes?.estrategia;
-      const estrategiaFiltrada = Array.isArray(estrategiaOriginal)
-        ? estrategiaOriginal.filter((e) => String(e).toLowerCase() !== 'e4')
-        : estrategiaOriginal;
-      return generateGames(
-        {
-          ...request,
-          opcoes: {
-            ...opcoes,
-            diversificar: false,
-            filtros: false,
-            evitaCalendario: false,
-            estrategia: estrategiaFiltrada,
-          },
-        },
-        quantidade,
-        rng,
-        _fallbackDepth + 1,
-        onProgress,
-      );
     }
 
-    // Diversificação (SA ou greedy)
-    const selecionados = diversifyWithSA(pool, q, rng, usarSA, (_phase, progress, message) => {
-      onProgress?.({ phase: 'diversifying', progress, message });
-    });
+    // Fallback: se pool insuficiente (vazio OU menor que q)
+    if (pool.length === 0 || pool.length < q) {
+      const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
+      const estrategiasAntes = [
+        usarE0Final && 'E0 (uniforme)',
+        usarE1 && 'E1 (frequência)',
+        usarE2 && 'E2 (atraso)',
+        usarE3 && 'E3 (filtros)',
+        usarE4 && 'E4 (diversificação)',
+      ].filter(Boolean) as string[];
+      fallbacksDestaIteracao.push({
+        removidos: ['E4'],
+        motivo:
+          pool.length === 0
+            ? 'Diversificação (E4) não conseguiu gerar candidatos válidos'
+            : `Pool de ${pool.length} candidatos insuficiente para ${q} jogos distintos`,
+        profundidade: 0,
+        taxaAceitacaoOriginal: taxaOriginal,
+        estrategiasAtivasAntes: estrategiasAntes,
+      });
+    } else {
+      // Diversificação (SA ou greedy)
+      const selecionados = diversifyWithSA(pool, q, rng, usarSA, (_phase, progress, message) => {
+        onProgress?.({ phase: 'diversifying', progress, message });
+      });
 
-    games = selecionados.map((dezenas, idx) => ({
-      id: `${modalidade.id}-${idx}-${new Date().toISOString()}`,
-      dezenas,
-      timestamp: new Date().toISOString(),
-      modalidade: request.modalidade,
-    }));
+      games = selecionados.map((dezenas, idx) => ({
+        id: `${modalidade.id}-${idx}-${new Date().toISOString()}`,
+        dezenas,
+        timestamp: new Date().toISOString(),
+        modalidade: request.modalidade,
+      }));
+    }
   }
 
-  if (games.length < q) {
-    throw new Error('Não foi possível gerar jogos distintos.');
+  return { games, tentativas, aceitos, fallbacksDestaIteracao };
+}
+
+export function generateGames(
+  request: GameRequest,
+  quantidade?: number,
+  rngOrSeed: IRandom | number = mulberry32(newSeed()),
+  onProgress?: ProgressCallback,
+): Game[] & {
+  games: Game[];
+  meta: {
+    algorithmVersion: string;
+    seed: number;
+    janela: number;
+    taxaAceitacao: number;
+    estrategiasAtivas: string[];
+    tamanhoAposta: number;
+    dezenasMarcadas: number;
+    universo: number;
+    tentativas: number;
+    jogosGerados: number;
+    cacheHits: number;
+    cacheSize: number;
+    fallbackDepth: number;
+    fallback?: FallbackInfo[];
+    calibracao?: {
+      brierScore: number;
+      ece: number;
+      interpretacao: string;
+      bins: number;
+      amostras: number;
+    };
+  };
+} {
+  const modalidade = modalidadePorId(request.modalidade);
+
+  const dezenasValidas = request.dezenasMarcadas.filter(
+    (d) => d >= minUniverso(modalidade.id) && d <= maxUniverso(modalidade.id),
+  );
+
+  const tamanho = request.tamanhoAposta ?? modalidade.minDezenas;
+  if (dezenasValidas.length < tamanho) {
+    throw new Error('Número insuficiente de dezenas para gerar jogo.');
+  }
+
+  const q = quantidade ?? request.quantidade ?? 3;
+  if (!Number.isInteger(q) || q < 1 || q > 10) {
+    throw new Error('Quantidade inválida (1 a 10).');
+  }
+
+  let rng: IRandom;
+  let seed: number;
+  let seedExterno = false;
+  if (typeof rngOrSeed === 'number') {
+    seed = rngOrSeed;
+    rng = mulberry32(seed);
+  } else {
+    rng = rngOrSeed;
+    seed = -1;
+    seedExterno = true;
+  }
+
+  const opcoesOriginais = request.opcoes as Record<string, unknown> | undefined;
+  const calibrar = opt(opcoesOriginais, 'calibrar', 'calibration') === true;
+
+  const janelaReq = (() => {
+    const v = opt(opcoesOriginais, 'janela', 'window', 'N', 'janelaConcursos');
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) return Math.floor(v);
+    if (typeof v === 'string') {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) return Math.floor(n);
+    }
+    return 100;
+  })();
+
+  const concursos = extractConcursos(opcoesOriginais);
+  const janelaFinal = janelaReq;
+  const windowed = concursos ? ultimosN(concursos, janelaFinal) : [];
+  const janelaUsada = windowed.length > 0 ? windowed.length : janelaFinal;
+
+  // Progress: pesos calculados
+  onProgress?.({ phase: 'weights', progress: 10, message: 'Calculando pesos das dezenas...' });
+
+  // Loop iterativo com fallback (máximo 3 iterações = profundidade 2)
+  let opcoesAtuais = { ...opcoesOriginais };
+  let allGames: Game[] = [];
+  let totalTentativas = 0;
+  let totalAceitos = 0;
+  const allFallbacks: FallbackInfo[] = [];
+  let fallbackDepth = 0;
+  const maxFallbackDepth = 2;
+
+  for (let iteracao = 0; iteracao <= maxFallbackDepth; iteracao++) {
+    const resultado = executarGeracao(
+      request,
+      opcoesAtuais,
+      q,
+      rng,
+      dezenasValidas,
+      tamanho,
+      modalidade,
+      windowed,
+      onProgress,
+    );
+
+    allGames = resultado.games;
+    totalTentativas += resultado.tentativas;
+    totalAceitos += resultado.aceitos;
+    allFallbacks.push(
+      ...resultado.fallbacksDestaIteracao.map((fb) => ({
+        ...fb,
+        profundidade: iteracao,
+      })),
+    );
+
+    // Se gerou jogos suficientes, para o loop
+    if (allGames.length >= q) {
+      allGames = allGames.slice(0, q);
+      break;
+    }
+
+    // Se não há mais iterações permitidas, lança erro
+    if (iteracao >= maxFallbackDepth) {
+      throw new Error('Não foi possível gerar jogos suficientes mesmo após fallbacks.');
+    }
+
+    // Preparar próxima iteração com estratégias reduzidas
+    const ultimoFallback =
+      resultado.fallbacksDestaIteracao[resultado.fallbacksDestaIteracao.length - 1];
+    if (ultimoFallback) {
+      const removidos = ultimoFallback.removidos;
+      const novaEstrategia = Array.isArray(opcoesAtuais?.estrategia)
+        ? opcoesAtuais!.estrategia!.filter((e: unknown) => {
+            const s = String(e).toLowerCase();
+            return !removidos.some((r) => s.includes(r.toLowerCase()));
+          })
+        : opcoesAtuais?.estrategia;
+
+      opcoesAtuais = {
+        ...opcoesAtuais,
+        estrategia: novaEstrategia,
+        filtros: !removidos.includes('E3'),
+        diversificar: !removidos.includes('E4'),
+        evitaCalendario: !removidos.includes('calendario'),
+      };
+    }
+    fallbackDepth = iteracao + 1;
   }
 
   // Validar cada jogo gerado (assert final via guards)
-  for (const jogo of games) {
+  for (const jogo of allGames) {
     if (!validarJogoGerado(jogo.dezenas, request.modalidade)) {
       throw new Error(
         `Jogo gerado inválido: ${jogo.dezenas.join(', ')} para ${request.modalidade}`,
@@ -390,28 +453,76 @@ export function generateGames(
     phase: 'complete',
     progress: 100,
     message: 'Jogos gerados com sucesso!',
-    stats: { tentativas, aceitos, jogosGerados: games.length },
+    stats: { tentativas: totalTentativas, aceitos: totalAceitos, jogosGerados: allGames.length },
   });
 
   // Calibração opcional
   let calibrationResult: ReturnType<typeof runCalibration> | undefined;
-  if (calibrar && windowed.length > 0 && games.length > 0) {
+  if (calibrar && windowed.length > 0 && allGames.length > 0) {
     onProgress?.({
       phase: 'complete',
       progress: 100,
       message: 'Calculando calibração...',
-      stats: { tentativas, aceitos, jogosGerados: games.length },
+      stats: { tentativas: totalTentativas, aceitos: totalAceitos, jogosGerados: allGames.length },
     });
     calibrationResult = runCalibration(
       windowed,
       modalidade,
-      games.map((g) => ({ dezenas: [...g.dezenas] })),
+      allGames.map((g) => ({ dezenas: [...g.dezenas] })),
     );
   }
 
   const cacheStats = getCacheStats();
 
-  const result = games as Game[] & {
+  // Determinar estratégias ativas FINAIS (após fallbacks)
+  const estrategiaTokens = asStringArray(
+    opt(opcoesAtuais, 'estrategia', 'strategy', 'metodo', 'method', 'modo', 'mode', 'E'),
+  );
+  const flag = (k: string) => {
+    const v = opt(opcoesAtuais, k);
+    return v === true || v === 1 || v === '1' || v === 'true';
+  };
+  const usarE0Final =
+    flag('E0') ||
+    flag('e0') ||
+    estrategiaTokens.some(
+      (t) => t === 'e0' || t === 'uniforme' || t === 'aleatorio' || t === 'random',
+    );
+  const usarE1Final =
+    flag('E1') ||
+    flag('e1') ||
+    flag('frequentes') ||
+    flag('maisFrequentes') ||
+    estrategiaTokens.some((t) => t === 'e1' || t === 'frequentes' || t === 'maisFrequentes');
+  const usarE2Final =
+    flag('E2') ||
+    flag('e2') ||
+    flag('atrasadas') ||
+    flag('maisAtrasadas') ||
+    estrategiaTokens.some((t) => t === 'e2' || t === 'atrasadas' || t === 'maisAtrasadas');
+  const usarE3Final =
+    flag('E3') ||
+    flag('e3') ||
+    flag('filtros') ||
+    flag('filtro') ||
+    flag('equilibrio') ||
+    estrategiaTokens.some((t) => t === 'e3' || t === 'filtros' || t === 'equilibrio');
+  const usarE4Final =
+    flag('E4') ||
+    flag('e4') ||
+    flag('diversificar') ||
+    flag('diversify') ||
+    estrategiaTokens.some((t) => t === 'e4' || t === 'diversificar' || t === 'diversify');
+
+  const estrategiasAtivasFinais = [
+    usarE0Final && 'E0 (uniforme)',
+    usarE1Final && 'E1 (frequência)',
+    usarE2Final && 'E2 (atraso)',
+    usarE3Final && 'E3 (filtros)',
+    usarE4Final && 'E4 (diversificação)',
+  ].filter(Boolean) as string[];
+
+  const result = allGames as Game[] & {
     games: Game[];
     meta: {
       algorithmVersion: string;
@@ -438,50 +549,29 @@ export function generateGames(
     };
   };
 
-  result.games = games;
-
-  // Capturar estratégias originais solicitadas
-  const estrategiasSolicitadas = {
-    e0: usarE0Final,
-    e1: usarE1,
-    e2: usarE2,
-    e3: usarE3,
-    e4: usarE4,
-    evitaCal,
-  };
+  result.games = allGames;
 
   const metaBase = {
     algorithmVersion: ALGORITHM_VERSION,
     seed,
     seedExterno,
     janela: janelaUsada,
-    taxaAceitacao: tentativas > 0 ? aceitos / tentativas : 1,
-    estrategiasAtivas: [
-      usarE0Final && 'E0 (uniforme)',
-      usarE1 && 'E1 (frequência)',
-      usarE2 && 'E2 (atraso)',
-      usarE3 && 'E3 (filtros)',
-      usarE4 && 'E4 (diversificação)',
-    ].filter(Boolean) as string[],
-    estrategiasSolicitadas: Object.entries(estrategiasSolicitadas)
-      .filter(([, v]) => v)
-      .map(([k]) => k.toUpperCase()),
+    taxaAceitacao: totalTentativas > 0 ? totalAceitos / totalTentativas : 1,
+    estrategiasAtivas: estrategiasAtivasFinais,
     tamanhoAposta: tamanho,
     dezenasMarcadas: dezenasValidas.length,
     universo: modalidade.universo,
-    tentativas,
-    jogosGerados: games.length,
+    tentativas: totalTentativas,
+    jogosGerados: allGames.length,
     cacheHits: cacheStats.comb + cacheStats.factorial,
     cacheSize: cacheStats.comb + cacheStats.factorial,
-    fallbackDepth: _fallbackDepth,
-    fallback: fallbacksAplicados.length > 0 ? fallbacksAplicados : undefined,
+    fallbackDepth,
+    fallback: allFallbacks.length > 0 ? allFallbacks : undefined,
   };
-
-  const metaWithOptional = metaBase;
 
   result.meta = calibrationResult
     ? {
-        ...metaWithOptional,
+        ...metaBase,
         calibracao: {
           brierScore: calibrationResult.brierScore,
           ece: calibrationResult.ece,
@@ -490,7 +580,7 @@ export function generateGames(
           amostras: calibrationResult.resultados.reduce((s, r) => s + r.n, 0),
         },
       }
-    : metaWithOptional;
+    : metaBase;
 
   return result;
 }
