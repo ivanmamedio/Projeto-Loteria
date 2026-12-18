@@ -46,24 +46,14 @@ type GameMeta = {
   janelaOtima?: number;
 };
 
-// Web Worker para geração
-// Use main thread generation (web worker requires additional Vite config)
-// Web worker support can be added later with proper Vite worker plugin
+// Geração na thread principal (web worker pode ser adicionado futuramente com plugin Vite adequado)
 
 console.info('[UI] Using main thread for game generation');
 
-// Import generateGames for main thread fallback
 import { generateGames } from '../domain/generate';
 import { mulberry32 } from '../domain/rng';
 
-function generateWithWorker(
-  payload: WorkerPayload,
-  onProgress?: (progress: ProgressData) => void,
-): Promise<{ games: GameResult[]; meta: GameMeta }> {
-  return generateOnMainThread(payload, onProgress);
-}
-
-async function generateOnMainThread(
+async function generate(
   payload: WorkerPayload,
   onProgress?: (progress: ProgressData) => void,
 ): Promise<{ games: GameResult[]; meta: GameMeta }> {
@@ -233,7 +223,7 @@ function renderizarGrade(): void {
 function atualizarBotao(): void {
   const mod = selectMod.value;
   const regras = modalidadePorId(mod as ModalidadeId);
-  const min = regras.dezenasSorteadas;
+  const min = regras.minDezenas;
   const selectedCount = selecionadas.size;
   const remaining = min - selectedCount;
   btn.textContent = `Gerar ${qInput.value} jogo${Number(qInput.value) > 1 ? 's' : ''}${selectedCount < min ? ` (faltam ${remaining} dezenas)` : ''}`;
@@ -407,7 +397,7 @@ async function executarSorteio(
   let minDezenas: number;
   try {
     regras = modalidadePorId(mod as ModalidadeId);
-    minDezenas = regras.dezenasSorteadas;
+    minDezenas = regras.minDezenas;
   } catch (err) {
     const alertDiv = document.createElement('div');
     alertDiv.className = 'alert alert-error';
@@ -423,47 +413,14 @@ async function executarSorteio(
     return;
   }
 
-  const dezenasMarcadas = Array.from(selecionadas).sort((a, b) => a - b);
-
-  // AUTOSELECIONAR: se marcado e poucas dezenas selecionadas, completa automaticamente
-  // com dezenas aleatórias do universo para atingir o mínimo da modalidade
-  if (autoSelecionar.checked && dezenasMarcadas.length < minDezenas) {
-    const todas = dezenasDoUniverso(mod as ModalidadeId);
-    const jaSelecionadas = new Set(dezenasMarcadas);
-    const faltam = minDezenas - dezenasMarcadas.length;
-    let adicionadas = 0;
-    for (let i = 0; i < todas.length && adicionadas < faltam; i++) {
-      const d = todas[i]!;
-      if (!jaSelecionadas.has(d)) {
-        dezenasMarcadas.push(d);
-        jaSelecionadas.add(d);
-        adicionadas++;
-      }
-    }
-    dezenasMarcadas.sort((a, b) => a - b);
-    // Atualizar a UI para refletir a seleção automática
-    selecionadas.clear();
-    for (const d of dezenasMarcadas) selecionadas.add(d);
-    atualizarSelecaoInfo();
-    renderizarGrade();
-  }
-
-  if (dezenasMarcadas.length > minDezenas) {
-    const alertDiv = document.createElement('div');
-    alertDiv.className = 'alert alert-error';
-    alertDiv.setAttribute('role', 'alert');
-    const content = document.createElement('div');
-    content.className = 'alert-content';
-    const p = document.createElement('p');
-    p.className = 'alert-message';
-    p.textContent = `Você selecionou ${dezenasMarcadas.length} dezenas, mas o mínimo para ${mod} é ${minDezenas}.`;
-    content.appendChild(p);
-    alertDiv.appendChild(content);
-    targetContainer.appendChild(alertDiv);
-    return;
-  }
-
-  if (dezenasMarcadas.length < minDezenas && !autoSelecionar.checked) {
+  // Pool de candidatas: as dezenas marcadas (se houver o mínimo) ou o universo inteiro.
+  const marcadas = Array.from(selecionadas).sort((a, b) => a - b);
+  let dezenasMarcadas: number[];
+  if (marcadas.length >= minDezenas) {
+    dezenasMarcadas = marcadas;
+  } else if (autoSelecionar.checked) {
+    dezenasMarcadas = dezenasDoUniverso(mod as ModalidadeId);
+  } else {
     const alertDiv = document.createElement('div');
     alertDiv.className = 'alert alert-error';
     alertDiv.setAttribute('role', 'alert');
@@ -472,6 +429,22 @@ async function executarSorteio(
     const p = document.createElement('p');
     p.className = 'alert-message';
     p.textContent = `Selecione pelo menos ${minDezenas} dezenas ou marque "Seleção automática" para completar.`;
+    content.appendChild(p);
+    alertDiv.appendChild(content);
+    targetContainer.appendChild(alertDiv);
+    return;
+  }
+
+  // Validar máximo de dezenas permitidas (aposta máxima da modalidade)
+  if (dezenasMarcadas.length > regras.maxDezenas) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = 'alert alert-error';
+    alertDiv.setAttribute('role', 'alert');
+    const content = document.createElement('div');
+    content.className = 'alert-content';
+    const p = document.createElement('p');
+    p.className = 'alert-message';
+    p.textContent = `Você selecionou ${dezenasMarcadas.length} dezenas, mas o máximo para ${mod} é ${regras.maxDezenas}.`;
     content.appendChild(p);
     alertDiv.appendChild(content);
     targetContainer.appendChild(alertDiv);
@@ -519,12 +492,12 @@ async function executarSorteio(
     }
     const concursos = loadResult.data.concursos.map((c) => c.dezenas);
 
-    const resultado = await generateWithWorker(
+    const resultado = await generate(
       {
         modalidade: mod as ModalidadeId,
         dezenasMarcadas,
         opcoes: {
-          estrategia: estrategia.value,
+          estrategia: estrategia.value === 'combinado' ? ['E1', 'E3', 'E4'] : estrategia.value,
           filtros: filtros.checked,
           diversificar: diversificar.checked,
           evitaCal: evitaCal.checked,
@@ -609,14 +582,15 @@ async function executarSorteio(
 
     if (!isHero) {
       let metaText = `Janela: ${resultado.meta.janela} concursos · Taxa de aceitação: ${(resultado.meta.taxaAceitacao * 100).toFixed(1)}%`;
+      const ativas = resultado.meta.estrategiasAtivas?.length
+        ? ` | Estratégias ativas: ${resultado.meta.estrategiasAtivas.join(', ')}`
+        : '';
+      metaText += ativas;
       if (resultado.meta.fallback && resultado.meta.fallback.length > 0) {
         const detalhes = resultado.meta.fallback
           .map((f: FallbackInfo) => `${f.removidos.join(', ')} (${f.motivo})`)
           .join('; ');
-        const ativas = resultado.meta.estrategiasAtivas?.length
-          ? ` | Estratégias ativas: ${resultado.meta.estrategiasAtivas.join(', ')}`
-          : '';
-        metaText += ` ⚠️ Fallback: ${detalhes}${ativas}`;
+        metaText += ` ⚠️ Fallback: ${detalhes}`;
       }
       meta.textContent = metaText;
 

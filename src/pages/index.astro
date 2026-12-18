@@ -96,7 +96,7 @@ for (const mod of modalidadesBuild) {
           {MODALIDADES.map((mod) => (
             <button type="button" class="modality-card" data-modalidade={mod.id} aria-pressed={mod.id === (modalidade ?? 'mega-sena')}>
               <span class="modality-card__label">{mod.nome}</span>
-              <span class="modality-card__meta">{mod.dezenasSorteadas} dezenas · {mod.precoMinimo} <span class="text-muted" style="font-size: var(--text-xs);">(ref. {formatarDataBR(mod.precoReferenciaData)})</span></span>
+              <span class="modality-card__meta">{mod.minDezenas} dezenas · {mod.precoMinimo} <span class="text-muted" style="font-size: var(--text-xs);">(ref. {formatarDataBR(mod.precoReferenciaData)})</span></span>
             </button>
           ))}
         </nav>
@@ -416,7 +416,7 @@ for (const mod of modalidadesBuild) {
             <li>Benefício real: Organiza o lote (par/ímpar, soma, faixas)</li>
             <li class="text-warning">Atenção: Só "evitar dias 1–31" pode reduzir chance de dividir prêmio (Mega-Sena e Quina). Filtros de equilíbrio não alteram a probabilidade de ganhar e, se muitos usam, qualquer vantagem diminui.</li>
           </ul>
-          <a href={`${base}como-funciona#e3`} class="method-link">Ver fórmula e exemplos <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a>
+          <a href={`${base}metodologia#e3`} class="method-link">Ver fórmula e exemplos <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a>
         </article>
 
         <article class="method-card card">
@@ -498,5 +498,7 @@ for (const mod of modalidadesBuild) {
     </div>
   </section>
 
-  <script type="module" src="../ui/index-script.ts"></script>
+  <script>
+    import '../ui/index-script';
+  </script>
 </Base>
