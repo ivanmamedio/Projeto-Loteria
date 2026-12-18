@@ -9,13 +9,16 @@ export interface DezenaData {
 }
 
 /**
- * F8: Frequência ponderada por quantidade de concursos.
- * Dada uma lista de frequências brutas, aplica um peso exponencial regressivo.
+ * F8: Frequência ponderada (E1 — Mais Frequentes).
+ * Quanto maior a frequência, MAIOR o peso da dezena (função crescente).
  *
- * w_i = ((f_i + 1) / (f̄ + 1))^β
+ * Fórmula canônica (F8): w_i = ((f_i + 1) / (f̄ + 1))^β
+ * onde f_i é a frequência da dezena i, f̄ é a média das frequências, β > 0.
  *
- * onde f_i é a frequência da dezena i, f̄ é a média das frequências e β é
- * o parâmetro de poder (default: 1.0).
+ * - Se frequência > média → peso > 1 (prioriza)
+ * - Se frequência < média → peso < 1 (desprioriza)
+ * - Dezenas que nunca saíram (f=0) recebem peso ((0+1)/(f̄+1))^β
+ * - β controla intensidade do viés (default: 1.0)
  */
 export function frequenciaPonderada(
   dezenas: number[],
@@ -37,7 +40,12 @@ export function frequenciaPonderada(
   const media = somaFrequencias / total;
 
   const peso: Record<number, number> = {};
-  for (const d of dezenasValidas(contagem)) {
+  // Incluir TODO o universo (1..totalDezenas ou chaves de contagem)
+  const universo = totalDezenas
+    ? Array.from({ length: totalDezenas }, (_, i) => i + 1)
+    : Object.keys(contagem).map(Number);
+
+  for (const d of universo) {
     const fNum = contagem[d] ?? 0;
     const pesoV = ((fNum + 1) / (media + 1)) ** beta;
     peso[d] = pesoV;
@@ -46,19 +54,40 @@ export function frequenciaPonderada(
   return peso;
 }
 
-/** Retorna as dezenas distintas que apareceram no histórico. */
-function dezenasValidas(contagem: Record<number, number>): number[] {
-  return Object.keys(contagem).map(Number);
-}
-
 /**
- * F9: Atraso ponderado.
- * Quanto maior o atraso, MENOR o peso da dezena (função decrescente).
+ * F9: Atraso ponderado (E2 — Mais Atrasadas).
+ * Quanto maior o atraso, MAIOR o peso da dezena (função crescente).
  *
- * • p_i = 1 / (1 + atraso_i / λ)      (hiperbólica, decrescente)
- * • ou  p_i = β^(atraso_i)           (exponencial decrescente, β < 1)
+ * Fórmula canônica (F9): w_i = ((a_i + 1) / (ā + 1))^β
+ * onde a_i é o atraso da dezena i, ā é a média dos atrasos, β > 0.
+ *
+ * - Se atraso > média → peso > 1 (prioriza)
+ * - Se atraso < média → peso < 1 (desprioriza)
+ * - β controla intensidade do viés (default: 1.0)
  */
 export function atrasoPonderado(
+  atrasos: Record<number, number>,
+  beta = 1.0,
+): Record<number, number> {
+  const pesos: Record<number, number> = {};
+
+  const valores = Object.values(atrasos);
+  if (valores.length === 0) return pesos;
+
+  const media = valores.reduce((s, x) => s + x, 0) / valores.length;
+
+  for (const [dezena, atraso] of Object.entries(atrasos)) {
+    const d = Number(dezena);
+    // Fórmula F9: ((a_i + 1) / (ā + 1))^β
+    const peso = ((atraso + 1) / (media + 1)) ** beta;
+    pesos[d] = peso;
+  }
+
+  return pesos;
+}
+
+/** @deprecated Use atrasoPonderado com beta > 0. Mantido para compatibilidade. */
+export function atrasoPonderadoLegado(
   atrasos: Record<number, number>,
   method: 'hyperbolic' | 'exponential' = 'hyperbolic',
   lambda = 30,

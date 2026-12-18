@@ -38,6 +38,7 @@ export function extractConcursos(
   return undefined;
 }
 
+/** Valida e retorna beta (parâmetro de intensidade do viés E1/E2) */
 export function betaFromOpcoes(opcoes: Record<string, unknown> | undefined): number {
   const intensidade = opt(opcoes, 'intensidade', 'intensity');
   const mapa: Record<string, number> = {
@@ -52,10 +53,31 @@ export function betaFromOpcoes(opcoes: Record<string, unknown> | undefined): num
     return mapa[intensidade.toLowerCase()] as number;
   }
   const beta = opt(opcoes, 'beta', 'potencia', 'power');
-  if (typeof beta === 'number' && Number.isFinite(beta)) return beta;
+  if (typeof beta === 'number') {
+    if (!Number.isFinite(beta)) {
+      throw new Error('beta deve ser um número finito');
+    }
+    if (beta <= 0) {
+      throw new Error('beta deve ser estritamente positivo (> 0)');
+    }
+    // Limite superior razoável para evitar overflow numérico
+    if (beta > 10) {
+      throw new Error('beta muito alto (máx 10)');
+    }
+    return beta;
+  }
   if (typeof beta === 'string') {
     const n = Number(beta);
-    if (Number.isFinite(n)) return n;
+    if (!Number.isFinite(n)) {
+      throw new Error('beta deve ser um número finito');
+    }
+    if (n <= 0) {
+      throw new Error('beta deve ser estritamente positivo (> 0)');
+    }
+    if (n > 10) {
+      throw new Error('beta muito alto (máx 10)');
+    }
+    return n;
   }
   return 1;
 }
