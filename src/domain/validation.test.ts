@@ -38,13 +38,14 @@ describe('Validation — Detecção honesta de ilusões', () => {
   });
 
   it('ksTest: gaps seguem Geométrica -> compativel (com amostra maior)', () => {
+    const rng = mulberry32(11111);
     const p = 15 / 25;
     const cdf = (x: number) => 1 - (1 - p) ** (x + 1);
     // Gaps sintéticos de Geométrica(p) - amostra maior
     const gaps: number[] = [];
     for (let i = 0; i < 500; i++) {
       let gap = 0;
-      while (Math.random() > p) gap++;
+      while (rng() > p) gap++;
       gaps.push(gap);
     }
     const r = ksTest(gaps, cdf);
@@ -64,10 +65,11 @@ describe('Validation — Detecção honesta de ilusões', () => {
   });
 
   it('calibrationTest: predições bem calibradas -> bem-calibrado', () => {
+    const rng = mulberry32(22222);
     const pred = Array(1000).fill(0.6);
     const obs = Array(1000)
       .fill(0)
-      .map(() => (Math.random() < 0.6 ? 1 : 0));
+      .map(() => (rng() < 0.6 ? 1 : 0));
     const r = calibrationTest(pred, obs);
     // Nova implementação: ECE bem calibrado
     expect(r.interpretacao).toBe('bem-calibrado');

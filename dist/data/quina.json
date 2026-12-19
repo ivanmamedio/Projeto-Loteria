@@ -85980,8 +85980,94 @@
         77
       ],
       "acumulado": true
+    },
+    {
+      "concurso": 7166,
+      "data": "2026-11-12",
+      "dezenas": [
+        19,
+        31,
+        61,
+        67,
+        69
+      ],
+      "acumulado": true
+    },
+    {
+      "concurso": 7167,
+      "data": "2026-11-13",
+      "dezenas": [
+        5,
+        9,
+        25,
+        39,
+        69
+      ],
+      "acumulado": true
+    },
+    {
+      "concurso": 7168,
+      "data": "2026-11-15",
+      "dezenas": [
+        17,
+        20,
+        26,
+        28,
+        61
+      ],
+      "acumulado": true
+    },
+    {
+      "concurso": 7169,
+      "data": "2026-11-16",
+      "dezenas": [
+        35,
+        41,
+        44,
+        59,
+        80
+      ],
+      "acumulado": true
+    },
+    {
+      "concurso": 7170,
+      "data": "2026-11-17",
+      "dezenas": [
+        3,
+        7,
+        11,
+        19,
+        53
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7171,
+      "data": "2026-11-18",
+      "dezenas": [
+        13,
+        16,
+        25,
+        28,
+        57
+      ],
+      "acumulado": true
+    },
+    {
+      "concurso": 7172,
+      "data": "2026-11-19",
+      "dezenas": [
+        4,
+        11,
+        40,
+        45,
+        48
+      ],
+      "acumulado": true
     }
   ],
   "source": "LotoAgora (derivado da CAIXA)",
-  "updatedAt": "2026-11-13T00:49:48.300Z"
+  "updatedAt": "2026-12-18T20:53:20.713Z",
+  "ultimoConcurso": 7172,
+  "ultimaData": "2026-11-19"
 }

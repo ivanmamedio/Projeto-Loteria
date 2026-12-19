@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
 import { filtrosEquilibrio, verificaFiltros } from './filters';
+import { mulberry32 } from './rng';
 
-function sorteioAleatorio(universo: number, k: number, min: number): number[] {
+type RngWithNext = { next(): number; seed(s: number): void };
+
+function mulberry32Int(rng: RngWithNext, min: number, max: number): number {
+  return Math.floor((rng.next() as number) * (max - min + 1)) + min;
+}
+
+function sorteioAleatorio(rng: RngWithNext, universo: number, k: number, min: number): number[] {
   const pool = Array.from({ length: universo }, (_, i) => min + i);
-  // Embaralhar (Fisher-Yates completo)
+  // Fisher-Yates shuffle
   for (let i = universo - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const a = pool[i]!;
-    const b = pool[j]!;
-    [pool[i], pool[j]] = [b, a];
+    const j = mulberry32Int(rng, 0, i);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   return pool.slice(0, k).sort((a, b) => a - b);
 }
@@ -37,6 +42,7 @@ describe('filters', () => {
     ];
 
     it.each(CASOS)('aceitacao do E3 entre 30% e 90% para $label', ({ N, k, min, label }) => {
+      const rng = mulberry32(98765);
       const nSimulacoes = 5000;
       let passa = 0;
       const filtros = filtrosEquilibrio(N, k);
@@ -44,7 +50,7 @@ describe('filters', () => {
       const primeiroFalha: string[] = [];
 
       for (let i = 0; i < nSimulacoes; i++) {
-        const dezenas = sorteioAleatorio(N, k, min);
+        const dezenas = sorteioAleatorio(rng, N, k, min);
         const result = verificaFiltros(dezenas, N, filtros);
         if (result.passa) passa++;
         else if (primeiroFalha.length < 3) {

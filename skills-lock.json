@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "numerical-analysis": {
+      "commit": "5f7a3e453c98261f93d19a6a7de44ad8f7b72d41",
+      "computedHash": "c2543580bb41f0115573cf09e7461358e3a4580b817d6ad5dc268882f4866c31",
+      "skillPath": "numerical-analysis/SKILL.md",
+      "source": "ffsshhttiikk/opencode-agents-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
