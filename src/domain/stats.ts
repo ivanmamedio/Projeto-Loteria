@@ -135,11 +135,12 @@ function gammaQ(s: number, x: number): number {
 }
 
 /**
- * p-valor exato do qui-quadrado: P(χ² > x) = Q(k/2, x/2) = Γ(k/2, x/2) / Γ(k/2)
- * Gama incompleta superior regularizada.
- * Substitui Wilson-Hilferty (aproximação) por cálculo exato via incomplete gamma.
+ * p-valor do qui-quadrado (assintótico): P(χ² > x) = Q(k/2, x/2) = Γ(k/2, x/2) / Γ(k/2)
+ * Gama incompleta superior regularizada via algoritmo de Lentz (Numerical Recipes).
+ * NOTA: Baseado na distribuição assintótica contínua χ²; para dados discretos (sorteios),
+ * a aproximação pode não ser exata. Preferir p-valor Monte Carlo quando possível.
  */
-export function pValorChiQuadradoExato(chi2: number, graus: number): number {
+export function pValorQuiQuadrado(chi2: number, graus: number): number {
   if (chi2 <= 0) return 1;
   if (graus <= 0) return 0;
   const s = graus / 2;
@@ -192,12 +193,13 @@ export function quiQuadrado(
 
   // Correção de população finita (amostragem sem reposição)
   // χ²_ajustado = χ²_bruto / (1 - k/N) = χ²_bruto * N / (N - k)
-  const fatorCorrecao = universo / (universo - k);
+  // Fator corrigido (STAT-01): (N-1)/(N-k) para normalizar esperança para N-1 graus de liberdade
+  const fatorCorrecao = (universo - 1) / (universo - k);
   const chi2 = chi2Bruto * fatorCorrecao;
 
   const graus = universo - 1;
   // USA p-VALOR EXATO (incomplete gamma) em vez de Wilson-Hilferty
-  const pValor = pValorChiQuadradoExato(chi2, graus);
+  const pValor = pValorQuiQuadrado(chi2, graus);
 
   return { chi2, graus, pValor };
 }

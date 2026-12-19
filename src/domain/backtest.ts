@@ -17,7 +17,7 @@
 import { generateGames, parseRequest } from './generate';
 import { mulberry32 } from './rng';
 import { modalidadePorId } from './rules';
-import { distribuicaoAcertos, pValorChiQuadradoExato } from './stats';
+import { distribuicaoAcertos, pValorQuiQuadrado } from './stats';
 import type { ModalidadeId } from './types';
 
 export interface BacktestResult {
@@ -163,7 +163,7 @@ export function backtestWalkForward(
     }
   }
   graus = Math.max(1, graus - 1);
-  const pValorChi2 = pValorChiQuadradoExato(chi2, graus);
+  const pValorChi2 = pValorQuiQuadrado(chi2, graus);
 
   return {
     modalidade: modalidadeId,

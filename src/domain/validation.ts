@@ -10,7 +10,7 @@
 import { mulberry32 } from './rng';
 import { modalidadePorId } from './rules';
 import { sampleNoReplace } from './sampling';
-import { pValorChiQuadradoExato } from './stats';
+import { pValorQuiQuadrado } from './stats';
 import type { GameRequest, ModalidadeId } from './types';
 
 /* ============================================================
@@ -239,7 +239,7 @@ function ljungBoxTest(
   }
   q *= n * (n + 2);
   // p-valor via qui-quadrado com h gl (aproximação assintótica)
-  const pValue = 1 - pValorChiQuadradoExato(q, h);
+  const pValue = 1 - pValorQuiQuadrado(q, h);
   return { stat: q, df: h, pValue, mcThresholds };
 }
 

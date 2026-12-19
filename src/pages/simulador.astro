@@ -224,7 +224,7 @@ const janelaPadrao = 100;
 </Base>
 
 <script type="module">
-  import { pValorChiQuadradoExato } from '../domain/stats';
+  import { pValorQuiQuadrado } from '../domain/stats';
 
   const ESTRATEGIAS = [
     { id: 'E0', nome: 'E0 — Aleatório uniforme', cor: '#6b7280' },
@@ -475,9 +475,7 @@ const janelaPadrao = 100;
 
   // p-valor do qui-quadrado usando implementação compartilhada (incomplete gamma via Numerical Recipes)
   // Substitui a aproximação Wilson-Hilferty anterior
-  function pValorQuiQuadrado(chi2: number, graus: number): number {
-    return pValorChiQuadradoExato(chi2, graus);
-  }
+  // Usa diretamente a função importada pValorQuiQuadrado de '../domain/stats'
 
   // Renderizar tabela comparativa
   function renderizarTabela(resultados: Record<string, any>) {

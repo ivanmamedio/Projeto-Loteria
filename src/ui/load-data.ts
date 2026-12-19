@@ -42,7 +42,7 @@ function isIsoDate(s: string): boolean {
 
 function validateConcurso(
   c: unknown,
-  _rule: { min: number; max: number; drawSize: number },
+  rule: { min: number; max: number; drawSize: number },
   index: number,
 ): string | null {
   if (!c || typeof c !== 'object') return `Concurso ${index}: não é um objeto`;
@@ -61,8 +61,8 @@ function validateConcurso(
 
   // dezenas
   const dezenas = obj.dezenas as number[];
-  if (!Array.isArray(dezenas) || dezenas.length !== 6) {
-    return `Concurso ${index}: quantidade de dezenas inválida (esperado 6, recebeu ${dezenas?.length})`;
+  if (!Array.isArray(dezenas) || dezenas.length !== rule.drawSize) {
+    return `Concurso ${index}: quantidade de dezenas inválida (esperado ${rule.drawSize}, recebeu ${dezenas?.length})`;
   }
 
   const set = new Set<number>();
@@ -93,108 +93,62 @@ export async function loadData<T extends LoteriaData = LoteriaData>(
     }
     const json = (await res.json()) as T;
 
-    // Backward compatibility: if schemaVersion is missing, assume v1
-    if (json.schemaVersion !== undefined && json.schemaVersion !== 1) {
-      return { ok: false, error: 'Versão de schema incompatível.' };
+    // Exigir schemaVersion suportada
+    if (json.schemaVersion === undefined || json.schemaVersion !== 1) {
+      return { ok: false, error: 'Versão de schema incompatível ou ausente.' };
     }
 
-    // Validar estrutura básica apenas se parece com dados de loteria (tem concursos)
-    if (json && typeof json === 'object' && Array.isArray((json as LoteriaData).concursos)) {
-      const loteriaData = json as LoteriaData;
+    // Exigir estrutura completa: concursos obrigatório e não vazio
+    if (!json || typeof json !== 'object' || !Array.isArray((json as LoteriaData).concursos)) {
+      return { ok: false, error: 'Estrutura inválida: "concursos" obrigatório.' };
+    }
+    const loteriaData = json as LoteriaData;
 
-      if (!Array.isArray(loteriaData.concursos) || loteriaData.concursos.length === 0) {
-        return { ok: false, error: 'Array de concursos ausente ou vazio' };
-      }
+    if (loteriaData.concursos.length === 0) {
+      return { ok: false, error: 'Array de concursos vazio.' };
+    }
 
-      // Validar modalidade se fornecida
-      if (modalidade && RULES[modalidade]) {
-        let prevConcurso = 0;
-        let prevData: Date | null = null;
-        const concursoSet = new Set<number>();
+    // Validar modalidade se fornecida
+    if (modalidade && RULES[modalidade]) {
+      const rule = RULES[modalidade];
+      let prevConcurso = 0;
+      let prevData: Date | null = null;
+      const concursoSet = new Set<number>();
 
-        for (let i = 0; i < json.concursos.length; i++) {
-          const c = json.concursos[i] as { concurso: number; data: string; dezenas: number[] };
-          if (!c) continue;
+      for (let i = 0; i < json.concursos.length; i++) {
+        const c = json.concursos[i] as { concurso: number; data: string; dezenas: number[] };
+        if (!c) continue;
 
-          const validationError = validateConcurso(c, { min: 1, max: 99, drawSize: 6 }, i);
-          if (validationError) return { ok: false, error: validationError };
+        const validationError = validateConcurso(c, rule, i);
+        if (validationError) return { ok: false, error: validationError };
 
-          // concurso específico da modalidade
-          if (modalidade === 'mega-sena') {
-            if (c.concurso <= 0 || c.dezenas.length !== 6) {
-              return { ok: false, error: `Concurso ${i}: formato Mega-Sena inválido` };
-            }
-          } else if (modalidade === 'lotofacil') {
-            if (c.dezenas.length !== 15) {
-              return { ok: false, error: `Concurso ${i}: formato Lotofácil inválido` };
-            }
-          } else if (modalidade === 'quina') {
-            if (c.dezenas.length !== 5) {
-              return { ok: false, error: `Concurso ${i}: formato Quina inválido` };
-            }
-          } else if (modalidade === 'lotomania') {
-            if (c.dezenas.length !== 50) {
-              return { ok: false, error: `Concurso ${i}: formato Lotomania inválido` };
-            }
-          }
+        // Validações de integridade (concurso, sequência, datas) continuam abaixo
 
-          // faixa de dezenas por modalidade
-          const min = modalidade === 'lotomania' ? 0 : 1;
-          const max =
-            modalidade === 'mega-sena'
-              ? 60
-              : modalidade === 'lotofacil'
-                ? 25
-                : modalidade === 'quina'
-                  ? 80
-                  : 99;
-          for (const d of c.dezenas) {
-            if (d < min || d > max) {
-              return {
-                ok: false,
-                error: `Concurso ${i}: dezena ${d} fora da faixa [${min}, ${max}]`,
-              };
-            }
-          }
-
-          // duplicatas e ordenação
-          const dezenas = c.dezenas;
-          const set = new Set<number>(dezenas);
-          if (set.size !== dezenas.length) {
-            return { ok: false, error: `Concurso ${i}: dezenas duplicadas` };
-          }
-          for (let j = 1; j < dezenas.length; j++) {
-            if (dezenas[j]! <= dezenas[j - 1]!) {
-              return { ok: false, error: `Concurso ${c.concurso}: dezenas não ordenadas` };
-            }
-          }
-
-          // sequência de concursos
-          const concursoNum = c.concurso;
-          if (concursoNum <= 0 || !Number.isInteger(concursoNum)) {
-            return { ok: false, error: `Concurso ${i}: número inválido` };
-          }
-          if (concursoNum in concursoSet)
-            return { ok: false, error: `Concurso ${concursoNum}: duplicado` };
-          concursoSet.add(concursoNum);
-          if (prevConcurso > 0 && concursoNum <= prevConcurso) {
-            return { ok: false, error: `Concurso ${concursoNum}: fora de ordem` };
-          }
-          if (prevConcurso > 0 && concursoNum !== prevConcurso + 1) {
-            return { ok: false, error: `Lacuna entre concursos ${prevConcurso} e ${concursoNum}` };
-          }
-          prevConcurso = concursoNum;
-
-          // datas crescentes
-          if (!isIsoDate(c.data)) {
-            return { ok: false, error: `Concurso ${c.concurso}: data inválida ${c.data}` };
-          }
-          const dataAtual = new Date(`${c.data}T00:00:00Z`);
-          if (prevData && dataAtual <= prevData) {
-            return { ok: false, error: `Concurso ${c.concurso}: data não crescente` };
-          }
-          prevData = dataAtual;
+        // sequência de concursos
+        const concursoNum = c.concurso;
+        if (concursoNum <= 0 || !Number.isInteger(concursoNum)) {
+          return { ok: false, error: `Concurso ${i}: número inválido` };
         }
+        if (concursoNum in concursoSet)
+          return { ok: false, error: `Concurso ${concursoNum}: duplicado` };
+        concursoSet.add(concursoNum);
+        if (prevConcurso > 0 && concursoNum <= prevConcurso) {
+          return { ok: false, error: `Concurso ${concursoNum}: fora de ordem` };
+        }
+        if (prevConcurso > 0 && concursoNum !== prevConcurso + 1) {
+          return { ok: false, error: `Lacuna entre concursos ${prevConcurso} e ${concursoNum}` };
+        }
+        prevConcurso = concursoNum;
+
+        // datas crescentes
+        if (!isIsoDate(c.data)) {
+          return { ok: false, error: `Concurso ${c.concurso}: data inválida ${c.data}` };
+        }
+        const dataAtual = new Date(`${c.data}T00:00:00Z`);
+        if (prevData && dataAtual <= prevData) {
+          return { ok: false, error: `Concurso ${c.concurso}: data não crescente` };
+        }
+        prevData = dataAtual;
       }
     }
 

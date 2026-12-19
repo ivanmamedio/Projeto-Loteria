@@ -28,7 +28,7 @@ describe('load-data', () => {
     vi.unstubAllGlobals();
   });
 
-  it('returns data on success (generic JSON without concursos)', async () => {
+  it('rejects JSON without concursos array', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -36,10 +36,10 @@ describe('load-data', () => {
         json: async () => ({ schemaVersion: 1, value: 42 }),
       }),
     );
-    // @ts-expect-error - testing generic JSON without LoteriaData structure
+    // @ts-expect-error - testing invalid structure
     const result = await loadData<{ value: number }>('http://example.com/x.json');
-    expect(result.ok).toBe(true);
-    expect(result.data?.value).toBe(42);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('concursos');
     vi.unstubAllGlobals();
   });
 });

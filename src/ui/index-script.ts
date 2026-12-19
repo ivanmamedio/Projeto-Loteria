@@ -516,7 +516,7 @@ async function executarSorteio(
     const base = baseRaw ? `${baseRaw}/` : '/';
     const dataUrl = `${base}data/${mod}.json`;
     const loadResult: LoadResult<{ concursos: { dezenas: number[]; data?: string }[] }> =
-      await loadData(dataUrl);
+      await loadData(dataUrl, mod);
     if (!loadResult.ok || !loadResult.data) {
       throw new Error(loadResult.error || 'Falha ao carregar dados');
     }
