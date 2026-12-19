@@ -242,9 +242,10 @@ function executarGeracao(
     tentativas = result.tentativas;
     aceitos = result.aceitos;
 
-    // G-06: Verificar capacidade combinatória ANTES de tentar E4
-    const capacidade = capacidadeCombinatoria(pool.length, tamanho);
-    if (capacidade < q) {
+    // GEN-06: Pool contém jogos candidatos completos, não dezenas individuais.
+    // pool.length já é o número de candidatos distintos disponíveis.
+    // Verificar se há candidatos suficientes para selecionar q jogos distintos.
+    if (pool.length < q) {
       const taxaOriginal = tentativas > 0 ? aceitos / tentativas : 1;
       const estrategiasAntes = [
         usarE0Final && 'E0 (uniforme)',
@@ -255,7 +256,7 @@ function executarGeracao(
       ].filter(Boolean) as string[];
       fallbacksDestaIteracao.push({
         removidos: ['E4'],
-        motivo: `Pool de ${pool.length} candidatos não tem combinações distintas suficientes (C(${pool.length}, ${tamanho}) = ${capacidade} < ${q} jogos solicitados)`,
+        motivo: `Pool de ${pool.length} candidatos insuficiente para ${q} jogos distintos solicitados`,
         profundidade: 0,
         taxaAceitacaoOriginal: taxaOriginal,
         estrategiasAtivasAntes: estrategiasAntes,
@@ -576,6 +577,12 @@ export function generateGames(
         bins: number;
         amostras: number;
       };
+      // GEN-03: Informações da janela de histórico realmente utilizada
+      janelaSolicitada?: number;
+      janelaReal?: number;
+      ultimoConcurso?: number;
+      ultimaData?: string;
+      historicoDisponivel?: boolean;
     };
   };
 
@@ -586,6 +593,8 @@ export function generateGames(
     seed,
     seedExterno,
     janela: janelaUsada,
+    janelaSolicitada: janelaReq,
+    janelaReal: janelaUsada,
     taxaAceitacao: totalTentativas > 0 ? totalAceitos / totalTentativas : 1,
     estrategiasAtivas: estrategiasAtivasFinais,
     tamanhoAposta: tamanho,
@@ -597,6 +606,7 @@ export function generateGames(
     cacheSize: cacheStats.comb + cacheStats.factorial,
     fallbackDepth,
     fallback: allFallbacks.length > 0 ? allFallbacks : undefined,
+    historicoDisponivel: windowed.length > 0,
   };
 
   result.meta = calibrationResult

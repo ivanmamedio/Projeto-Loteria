@@ -23,6 +23,14 @@ const RULES: Record<string, { min: number; max: number; drawSize: number }> = {
   lotomania: { min: 0, max: 99, drawSize: 20 },
 };
 
+// Código da loteria na API pública da CAIXA (endpoint não oficial, sujeito a alteração)
+const CAIXA_API_CODES: Record<string, string> = {
+  'mega-sena': '1',
+  lotofacil: '2',
+  quina: '3',
+  lotomania: '4',
+};
+
 interface Concurso {
   concurso: number;
   data: string;
@@ -67,6 +75,56 @@ function verificarDadosDesatualizados(ultimaData: string): {
     diasSemDados,
     mensagem: `${diasSemDados} dias sem dados`,
   };
+}
+
+/**
+ * DATA-07: Consulta a API pública da CAIXA para obter o último concurso
+ * de cada modalidade e compara com o JSON local.
+ * Retorna aviso (não erro) se houver divergência ou se a API estiver indisponível.
+ */
+async function verificarUltimoConcursoComCAIXA(
+  modalidade: string,
+  ultimoConcursoLocal: number,
+  ultimaDataLocal: string,
+): Promise<string | null> {
+  const codigo = CAIXA_API_CODES[modalidade];
+  if (!codigo) return null;
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    const response = await fetch(
+      `https://servicebus2.caixa.gov.br/portaldeloterias/api/${codigo}`,
+      {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 LoteriaDataChecker/1.0',
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      },
+    );
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      return `⚠️ ${modalidade}: API CAIXA indisponível (HTTP ${response.status}) - não foi possível verificar divergência`;
+    }
+
+    const data = await response.json();
+    const ultimoConcursoCAIXA = data?.numero ?? data?.concurso ?? data?.ultimoConcurso ?? null;
+
+    if (ultimoConcursoCAIXA === null) {
+      return `⚠️ ${modalidade}: API CAIXA não retornou número do concurso`;
+    }
+
+    if (ultimoConcursoCAIXA > ultimoConcursoLocal) {
+      return `⚠️ ${modalidade}: divergência - CAIXA tem concurso ${ultimoConcursoCAIXA}, local tem ${ultimoConcursoLocal} (diferença de ${ultimoConcursoCAIXA - ultimoConcursoLocal} concursos)`;
+    }
+
+    return null; // Sem divergência
+  } catch {
+    return `⚠️ ${modalidade}: API CAIXA indisponível (erro de rede) - não foi possível verificar divergência`;
+  }
 }
 
 function validateModalidade(modalidade: string, jsonPath: string): string[] {
@@ -202,33 +260,57 @@ if (!existsSync(publicDataDir)) {
   process.exit(1);
 }
 
-for (const modalidade of MODALIDADES) {
-  const jsonPath = join(publicDataDir, `${modalidade}.json`);
-  if (!existsSync(jsonPath)) {
-    errors.push(`❌ ${modalidade}.json não encontrado`);
-    continue;
-  }
-  const resultado = validateModalidade(modalidade, jsonPath);
-  for (const item of resultado) {
-    if (item.startsWith('⚠️')) {
-      warnings.push(item);
-    } else {
-      errors.push(item);
+(async () => {
+  for (const modalidade of MODALIDADES) {
+    const jsonPath = join(publicDataDir, `${modalidade}.json`);
+    if (!existsSync(jsonPath)) {
+      errors.push(`❌ ${modalidade}.json não encontrado`);
+      continue;
+    }
+    const resultado = validateModalidade(modalidade, jsonPath);
+    for (const item of resultado) {
+      if (item.startsWith('⚠️')) {
+        warnings.push(item);
+      } else {
+        errors.push(item);
+      }
+    }
+
+    // DATA-07: Comparar com segunda fonte (API CAIXA)
+    try {
+      const data = JSON.parse(readFileSync(jsonPath, 'utf8'));
+      const concursos = data.concursos ?? [];
+      if (concursos.length > 0) {
+        const ultimaConcurso = concursos[concursos.length - 1];
+        const divergenciaCAIXA = await verificarUltimoConcursoComCAIXA(
+          modalidade,
+          ultimaConcurso.concurso,
+          ultimaConcurso.data,
+        );
+        if (divergenciaCAIXA) {
+          warnings.push(divergenciaCAIXA);
+        }
+      }
+    } catch {
+      // JSON já foi validado acima, ignorar erro de leitura aqui
     }
   }
-}
 
-// Exibir warnings (não fazem falhar)
-if (warnings.length > 0) {
-  console.warn('\x1b[33m%s\x1b[0m', `\n⚠️ ${warnings.length} aviso(s) de dados (não bloqueante):`);
-  console.warn(warnings.join('\n'));
-}
+  // Exibir warnings (não fazem falhar)
+  if (warnings.length > 0) {
+    console.warn('\x1b[33m%s\x1b[0m', `\n⚠️ ${warnings.length} aviso(s) de dados (não bloqueante):`);
+    console.warn(warnings.join('\n'));
+  }
 
-if (errors.length > 0) {
-  console.error('\x1b[31m%s\x1b[0m', errors.join('\n'));
+  if (errors.length > 0) {
+    console.error('\x1b[31m%s\x1b[0m', errors.join('\n'));
+    process.exit(1);
+  } else if (warnings.length === 0) {
+    console.log('\x1b[32m%s\x1b[0m', '✅ Todos os dados JSON válidos');
+  } else {
+    console.log('\x1b[32m%s\x1b[0m', '✅ Todos os dados JSON válidos (com avisos)');
+  }
+})().catch((err) => {
+  console.error('Erro inesperado:', err);
   process.exit(1);
-} else if (warnings.length === 0) {
-  console.log('\x1b[32m%s\x1b[0m', '✅ Todos os dados JSON válidos');
-} else {
-  console.log('\x1b[32m%s\x1b[0m', '✅ Todos os dados JSON válidos (com avisos)');
-}
+});

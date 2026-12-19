@@ -2,6 +2,9 @@
  * Histórico local de lotes gerados (versionado, limite 20).
  */
 
+import { maxUniverso, modalidadePorId } from '../domain/rules';
+import type { ModalidadeId } from '../domain/types';
+
 export const HISTORY_STORAGE_KEY = 'loteria:history:v1';
 export const HISTORY_LIMIT = 20;
 
@@ -24,6 +27,40 @@ function isHistoryEntry(value: unknown): value is HistoryEntry {
   );
 }
 
+/** Valida profunda de uma entrada de histórico */
+function isValidHistoryEntry(value: unknown): value is HistoryEntry {
+  if (!isHistoryEntry(value)) return false;
+
+  const modalidade = value.modalidade as string;
+  if (!['mega-sena', 'lotofacil', 'quina', 'lotomania'].includes(modalidade)) return false;
+
+  try {
+    const regras = modalidadePorId(modalidade as ModalidadeId);
+    const min = regras.id === 'lotomania' ? 0 : 1;
+    const max = maxUniverso(regras.id);
+
+    // Tamanho correto do jogo para a modalidade
+    if (value.dezenas.length < regras.minDezenas || value.dezenas.length > regras.maxDezenas) {
+      return false;
+    }
+
+    // Dezenas inteiras, dentro do universo, únicas e ordenadas
+    const seen = new Set<number>();
+    let prev: number | undefined;
+    for (const d of value.dezenas) {
+      if (!Number.isInteger(d) || d < min || d > max) return false;
+      if (seen.has(d)) return false;
+      seen.add(d);
+      if (prev !== undefined && d <= prev) return false;
+      prev = d;
+    }
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function storage(): Storage | null {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -41,7 +78,7 @@ export function loadHistory(): HistoryEntry[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isHistoryEntry).slice(0, HISTORY_LIMIT);
+    return parsed.filter(isValidHistoryEntry).slice(0, HISTORY_LIMIT);
   } catch {
     return [];
   }

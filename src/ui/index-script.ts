@@ -44,6 +44,9 @@ type GameMeta = {
     amostras: number;
   };
   janelaOtima?: number;
+  // GEN-03: Informações do histórico realmente utilizado
+  ultimoConcurso?: number;
+  ultimaData?: string;
 };
 
 // Geração na thread principal (web worker pode ser adicionado futuramente com plugin Vite adequado)
@@ -84,7 +87,13 @@ async function generate(
     meta: { janela: generatedGames.meta.janela, taxaAceitacao: generatedGames.meta.taxaAceitacao },
   }));
 
-  return { games, meta: generatedGames.meta };
+  const metaCompleto: GameMeta = {
+    ...generatedGames.meta,
+    ultimoConcurso: ultimoConcursoNumero,
+    ultimaData: ultimoConcursoData,
+  };
+
+  return { games, meta: metaCompleto };
 }
 
 type ProgressData = {
@@ -522,6 +531,11 @@ async function executarSorteio(
     }
     const concursos = loadResult.data.concursos.map((c) => c.dezenas);
 
+    // Extrair último concurso e data para exibição (GEN-03)
+    const ultimoConcurso = loadResult.data.concursos[loadResult.data.concursos.length - 1];
+    const ultimoConcursoNumero = ultimoConcurso?.concurso;
+    const ultimoConcursoData = ultimoConcurso?.data;
+
     // Modo rápido usa E1 (frequência histórica); modo avançado usa estratégia selecionada
     const estrategiaGeracao =
       mode === 'quick'
@@ -627,6 +641,13 @@ async function executarSorteio(
       metaText += ativas;
       // C-04: aviso de que taxa de aceitação é métrica de processamento, não probabilidade de prêmio
       metaText += ' (métrica de processamento, não probabilidade de prêmio)';
+      // GEN-03: informar último concurso e data utilizados
+      if (resultado.meta.ultimoConcurso) {
+        metaText += ` | Último concurso: ${resultado.meta.ultimoConcurso} (${resultado.meta.ultimaData})`;
+      }
+      if (resultado.meta.historicoDisponivel === false) {
+        metaText += ' | Sem histórico disponível (modo uniforme)';
+      }
       if (resultado.meta.fallback && resultado.meta.fallback.length > 0) {
         const detalhes = resultado.meta.fallback
           .map((f: FallbackInfo) => `${f.removidos.join(', ')} (${f.motivo})`)

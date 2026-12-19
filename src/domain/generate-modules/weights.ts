@@ -110,5 +110,22 @@ export function calculateWeights(
     weights = weights.map((x, i) => x * (pw[i] ?? 1));
   }
 
+  // GEN-04: Validar pesos antes da amostragem
+  // - pesos devem ser finitos e não negativos
+  // - pelo menos `modalidade.dezenasSorteadas` pesos devem ser estritamente positivos
+  const pesosInvalidos = weights.filter((w) => !Number.isFinite(w) || w < 0);
+  if (pesosInvalidos.length > 0) {
+    throw new Error(
+      `Pesos inválidos detectados: ${pesosInvalidos.length} peso(s) não finitos ou negativos`,
+    );
+  }
+
+  const pesosPositivos = weights.filter((w) => w > 0).length;
+  if (pesosPositivos < modalidade.dezenasSorteadas) {
+    throw new Error(
+      `Apenas ${pesosPositivos} dezenas com peso positivo, mínimo necessário: ${modalidade.dezenasSorteadas}`,
+    );
+  }
+
   return { weights, freqRec, atrasoDe };
 }
