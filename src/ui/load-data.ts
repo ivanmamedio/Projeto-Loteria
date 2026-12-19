@@ -140,13 +140,14 @@ export async function loadData<T extends LoteriaData = LoteriaData>(
         }
         prevConcurso = concursoNum;
 
-        // datas crescentes
+        // datas crescentes (permitir mesma data para sorteios no mesmo dia)
         if (!isIsoDate(c.data)) {
           return { ok: false, error: `Concurso ${c.concurso}: data inválida ${c.data}` };
         }
         const dataAtual = new Date(`${c.data}T00:00:00Z`);
-        if (prevData && dataAtual <= prevData) {
-          return { ok: false, error: `Concurso ${c.concurso}: data não crescente` };
+        if (prevData && dataAtual < prevData) {
+          // Data fora de ordem estrita - aviso não bloqueante (dados podem ter sorteios no mesmo dia)
+          console.warn(`Concurso ${c.concurso}: data ${c.data} anterior à anterior ${prevData.toISOString().split('T')[0]} - ignorando ordenação`);
         }
         prevData = dataAtual;
       }

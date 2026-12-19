@@ -11,17 +11,15 @@ async function aceitarResponsabilidade(page: any) {
 
 async function aguardarGeracao(page: any, containerId: string) {
   // Aguarda o container de progresso aparecer e desaparecer
-  // A geração pode ser muito rápida, então usamos state 'attached' primeiro
   const progressContainer = page.locator(`#${containerId} .progress-container`);
+  const cards = page.locator(`#${containerId} .game-card`);
+  const alert = page.locator(`#${containerId} .alert-error`);
   
   // Tentar esperar aparecer (pode já estar visível ou aparecer rápido)
   try {
     await progressContainer.waitFor({ state: 'visible', timeout: 5000 });
   } catch {
-    // Se não apareceu em 5s, a geração já pode ter terminado
-    // Verificar se já existem resultados OU erro
-    const cards = page.locator(`#${containerId} .game-card`);
-    const alert = page.locator(`#${containerId} .alert-error`);
+    // Se não apareceu em 5s, verificar se já existem resultados OU erro
     if (await cards.count() > 0 || await alert.count() > 0) return;
   }
   
@@ -29,22 +27,48 @@ async function aguardarGeracao(page: any, containerId: string) {
   await progressContainer.waitFor({ state: 'hidden', timeout: 120000 });
   
   // Aguardar resultados OU erro aparecerem
-  const cards = page.locator(`#${containerId} .game-card`);
-  const alert = page.locator(`#${containerId} .alert-error`);
   await Promise.race([
-    cards.first().waitFor({ state: 'visible', timeout: 10000 }),
-    alert.first().waitFor({ state: 'visible', timeout: 10000 }),
+    cards.first().waitFor({ state: 'visible', timeout: 15000 }),
+    alert.first().waitFor({ state: 'visible', timeout: 15000 }),
   ]);
 }
 
 async function obterJogosGerados(page: any, containerId: string) {
+  // Delay para DOM estabilizar após aguardarGeracao
+  await page.waitForTimeout(500);
   const cards = page.locator(`#${containerId} .game-card`);
-  const count = await cards.count();
+  const alert = page.locator(`#${containerId} .alert-error`);
+  
+  // Se há alerta de erro, lançar com a mensagem
+  if (await alert.count() > 0) {
+    const alertText = await alert.first().textContent();
+    throw new Error(`Erro na geração: ${alertText}`);
+  }
+  
+  // Retry até 3 vezes se nenhum card encontrado (race condition)
+  let count = await cards.count();
+  let retries = 0;
+  while (count === 0 && retries < 5) {
+    await page.waitForTimeout(500);
+    count = await cards.count();
+    retries++;
+  }
+  
+  if (count === 0) {
+    throw new Error(`Nenhum jogo gerado em #${containerId} após ${retries * 500}ms de espera`);
+  }
+  
   const jogos = [];
   for (let i = 0; i < count; i++) {
     const card = cards.nth(i);
-    const texto = await card.locator('.game-card__dezenas').textContent();
-    const dezenas = texto?.trim().split(' - ').map(d => parseInt(d.trim(), 10)) || [];
+    const balls = card.locator('.game-numbers .result-ball');
+    await balls.first().waitFor({ state: 'visible', timeout: 5000 });
+    const ballCount = await balls.count();
+    const dezenas: number[] = [];
+    for (let j = 0; j < ballCount; j++) {
+      const texto = await balls.nth(j).textContent();
+      if (texto) dezenas.push(parseInt(texto.trim(), 10));
+    }
     jogos.push(dezenas);
   }
   return jogos;

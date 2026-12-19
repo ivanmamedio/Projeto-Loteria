@@ -4,7 +4,7 @@
  * Referência: tasks_loteria.md — T0.1, T0.2, ADR 0002
  * Uso: npm run data:import
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { validarHistorico } from '../src/domain/guards';
 
@@ -151,6 +151,7 @@ function importModalidade(modalidade: ModalidadeId) {
 
   const ultimo = concursos[concursos.length - 1];
   const json: DadosModalidade = {
+    schemaVersion: 1,
     modalidade,
     concursos,
     source: 'LotoAgora (derivado da CAIXA)',
@@ -164,6 +165,16 @@ function importModalidade(modalidade: ModalidadeId) {
 
   writeFileSync(jsonPath, JSON.stringify(json, null, 2), 'utf8');
   console.log(`✅ Importado ${modalidade}: ${concursos.length} concursos → ${jsonPath}`);
+
+  // Sincronizar CSV para public/data/raw/ (DATA-03)
+  const publicRawDir = join(process.cwd(), 'public', 'data', 'raw');
+  mkdirSync(publicRawDir, { recursive: true });
+  const srcCsv = join(process.cwd(), 'data', 'raw', `${modalidade}.csv`);
+  const dstCsv = join(publicRawDir, `${modalidade}.csv`);
+  if (existsSync(srcCsv)) {
+    copyFileSync(srcCsv, dstCsv);
+    console.log(`🔄 CSV sincronizado: ${dstCsv}`);
+  }
 }
 
 for (const modalidade of MODALIDADES) {

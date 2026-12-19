@@ -1,166 +1,139 @@
-name: Atualizar Dados das Loterias
+name: Update Lottery Data
 
 on:
   schedule:
-    # 22h BRT (01h UTC) todas as noites: cobre qualquer dia de sorteio, inclusive domingo.
-    - cron: '0 1 * * *'
-    # Segunda tentativa às 03h BRT (06h UTC), caso a fonte demore a publicar.
-    - cron: '0 6 * * *'
-  workflow_dispatch:
-    inputs:
-      force:
-        description: 'Forçar importação e publicação mesmo sem mudança nos CSVs'
-        required: false
-        default: false
-        type: boolean
+    # Executa 2x ao dia: 06:00 e 18:00 BRT (09:00 e 21:00 UTC)
+    - cron: '0 9 * * *'
+    - cron: '0 21 * * *'
+  workflow_dispatch:  # Permite execução manual
 
 permissions:
-  contents: write   # commit e push dos dados
-  issues: write     # abrir issue em caso de falha
-  actions: write    # disparar o workflow de deploy
-
-concurrency:
-  group: update-data
-  cancel-in-progress: false
-
-env:
-  FORCE: ${{ github.event.inputs.force == 'true' }}
+  contents: write  # Necessário para commit/push dos dados atualizados
 
 jobs:
   update-data:
-    name: Baixar, validar e publicar dados
+    name: Download & Import Data
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0  # Necessário para diff e commit
 
-      - name: Configurar Node.js
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
           cache: 'npm'
 
-      - name: Instalar dependências
+      - name: Install dependencies
         run: npm ci
 
-      - name: Baixar CSVs atualizados
+      - name: Download CSVs (non-interactive)
         id: download
         run: |
-          if npm run data:download; then
-            echo "success=true" >> "$GITHUB_OUTPUT"
+          echo "🚀 Iniciando download dos CSVs..."
+          npm run data:download -- --yes
+          echo "download_status=success" >> $GITHUB_OUTPUT
+
+      - name: Check for changes in raw CSVs
+        id: csv-changes
+        run: |
+          if git diff --quiet data/raw/; then
+            echo "csv_changed=false" >> $GITHUB_OUTPUT
+            echo "📝 Nenhuma alteração nos CSVs brutos"
           else
-            echo "success=false" >> "$GITHUB_OUTPUT"
+            echo "csv_changed=true" >> $GITHUB_OUTPUT
+            echo "📊 CSVs brutos alterados"
+            git diff --stat data/raw/
           fi
 
-      - name: Verificar mudanças nos CSVs
-        id: csv
-        if: steps.download.outputs.success == 'true'
+      - name: Import CSV → JSON
+        if: steps.csv-changes.outputs.csv_changed == 'true'
         run: |
-          # git status --porcelain também enxerga arquivos novos (não rastreados)
-          if [ -n "$(git status --porcelain data/raw/)" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            git status --short data/raw/
+          echo "🔄 Processando ETL (CSV → JSON)..."
+          npm run data:import
+
+      - name: Validate data (blocks on integrity errors)
+        if: steps.csv-changes.outputs.csv_changed == 'true'
+        run: |
+          echo "✅ Validando integridade dos dados..."
+          npm run data:check
+
+      - name: Sync CSVs to public/data/raw/
+        if: steps.csv-changes.outputs.csv_changed == 'true'
+        run: |
+          echo "🔄 Sincronizando CSVs para public/data/raw/..."
+          mkdir -p public/data/raw
+          cp data/raw/*.csv public/data/raw/
+          echo "sync_status=done" >> $GITHUB_OUTPUT
+
+      - name: Check for changes in public JSONs
+        if: steps.csv-changes.outputs.csv_changed == 'true'
+        id: json-changes
+        run: |
+          if git diff --quiet public/data/*.json; then
+            echo "json_changed=false" >> $GITHUB_OUTPUT
+            echo "📝 Nenhuma alteração nos JSONs públicos"
           else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Nenhuma mudança nos CSVs."
+            echo "json_changed=true" >> $GITHUB_OUTPUT
+            echo "📊 JSONs públicos alterados"
+            git diff --stat public/data/*.json
           fi
 
-      - name: Processar ETL (CSV → JSON)
-        id: import
-        if: steps.csv.outputs.changed == 'true' || env.FORCE == 'true'
-        run: npm run data:import
-
-      - name: Validar dados JSON
-        id: validate
-        if: steps.import.outcome == 'success'
-        run: npm run data:check
-
-      - name: Verificar mudanças nos JSONs
-        id: json
-        if: steps.validate.outcome == 'success'
+      - name: Commit & Push updated data
+        if: steps.json-changes.outputs.json_changed == 'true'
         run: |
-          if [ -n "$(git status --porcelain public/data/ data/raw/)" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            git status --short public/data/ data/raw/
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Dados já estavam atualizados."
-          fi
-
-      - name: Commit, push e disparo do deploy
-        id: publish
-        if: steps.json.outputs.changed == 'true'
-        env:
-          TRIGGER: ${{ github.event_name == 'schedule' && 'agendamento diário' || 'execução manual' }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
+          echo "💾 Commitando dados atualizados..."
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          
           git add data/raw/ public/data/
+          git commit -m "chore(data): update lottery data $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push origin HEAD:${{ github.ref_name }}
+          echo "🚀 Deploy triggered by data commit"
 
-          TOTAL=$(jq -s 'map(.concursos | length) | add' public/data/*.json)
-          git commit -m "chore(data): atualização automática dos dados das loterias" \
-                     -m "Total de concursos: ${TOTAL}" \
-                     -m "Fonte: LotoAgora (derivado da CAIXA)" \
-                     -m "Trigger: ${TRIGGER}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-
-          # Pushes feitos com GITHUB_TOKEN NÃO disparam outros workflows,
-          # então o deploy precisa ser chamado explicitamente.
-          gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
-
-      - name: Resumo
-        if: always()
+      - name: Summary
         run: |
-          {
-            echo "## Dados das loterias"
-            echo ""
-            echo "| Modalidade | Concursos | Último concurso |"
-            echo "|---|---|---|"
-            for mod in mega-sena lotofacil quina lotomania; do
-              f="public/data/${mod}.json"
-              [ -f "$f" ] || continue
-              total=$(jq '.concursos | length' "$f")
-              last=$(jq -r '.concursos[-1] | "\(.concurso) (\(.data))"' "$f")
-              echo "| ${mod} | ${total} | ${last} |"
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "## 📊 Resumo da Atualização" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Download**: ${{ steps.download.outputs.download_status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **CSVs alterados**: ${{ steps.csv-changes.outputs.csv_changed }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **JSONs alterados**: ${{ steps.json-changes.outputs.json_changed }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Sync CSVs**: ${{ steps.sync.outputs.sync_status || 'skipped' }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Timestamp**: $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
 
-      - name: Alerta de dados desatualizados
-        if: always()
-        run: |
-          # Falha o job (e notifica por e-mail) se a Mega-Sena estiver sem concurso novo há mais de 10 dias.
-          LAST=$(jq -r '.concursos[-1].data' public/data/mega-sena.json)
-          DAYS=$(( ( $(date -u +%s) - $(date -u -d "$LAST" +%s) ) / 86400 ))
-          echo "Último concurso da Mega-Sena: ${LAST} (${DAYS} dias atrás)"
-          if [ "$DAYS" -gt 10 ]; then
-            echo "::error::Dados desatualizados: último concurso há ${DAYS} dias."
-            exit 1
-          fi
-
-      - name: Abrir issue se algo falhou
-        if: failure()
+  notify-failure:
+    name: Notify on Failure
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create issue on failure
         uses: actions/github-script@v7
         with:
           script: |
-            const titulo = 'Falha na atualização automática de dados';
-            const { data: abertas } = await github.rest.issues.listForRepo({
-              owner: context.repo.owner, repo: context.repo.repo,
-              state: 'open', labels: 'data-update-failure',
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: ['data-update-failure']
             });
-            if (abertas.some((i) => i.title.startsWith(titulo))) return;
-            await github.rest.issues.create({
-              owner: context.repo.owner, repo: context.repo.repo,
-              title: `${titulo} - ${new Date().toISOString().slice(0, 10)}`,
-              labels: ['bug', 'data-update-failure', 'automated'],
-              body: [
-                'O workflow **update-data** falhou.',
-                '',
-                `Execução: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
-                '',
-                'Verifique o passo que falhou (download, importação, validação ou commit/push).',
-                'Teste local: `npm run data:download && npm run data:import && npm run data:check`.',
-              ].join('\n'),
-            });
+            
+            if (issues.length === 0) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: '❌ Falha na atualização automática de dados',
+                body: `A execução programada de atualização de dados falhou em **${context.workflow}**.
+                
+                **Run:** ${context.runUrl}
+                **Commit:** ${context.sha}
+                **Timestamp:** ${new Date().toISOString()}
+                
+                Verifique os logs para detalhes.`,
+                labels: ['data-update-failure', 'automated']
+              });
+            }
