@@ -22,7 +22,10 @@ export function createFilterChecker(
   windowed: number[][],
 ) {
   // Pré-calcular gaps históricos para evitar recálculo por candidato
-  const gapsHistorico = windowed.length > 0 ? gapsDeHistorico(windowed) : [];
+  // Os gaps do histórico só são comparáveis quando a aposta tem o mesmo tamanho do sorteio
+  // (Lotomania: sorteio de 20 dezenas vs aposta de 50 → escalas incompatíveis).
+  const gapsComparaveis = modalidade.minDezenas === modalidade.dezenasSorteadas;
+  const gapsHistorico = windowed.length > 0 && gapsComparaveis ? gapsDeHistorico(windowed) : [];
 
   return function passaFiltros(dezenas: number[]): boolean {
     // Calendário é avaliado independentemente de E3 (exceto Lotofácil e Lotomania onde não faz sentido)

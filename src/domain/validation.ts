@@ -79,6 +79,39 @@ export function runsTest(
 }
 
 /**
+ * Estatística D de Kolmogorov-Smirnov para variável DISCRETA (inteiros).
+ * Considera cada valor distinto x: |ECDF(x) − F(x)| e |ECDF(x−) − F(x−1)|.
+ * Usada tanto no teste observado quanto na calibração Monte Carlo (mesma definição).
+ */
+export function ksStatisticDiscreto(
+  amostra: number[],
+  cdfTeorica: (x: number) => number,
+): { D: number; onde: number } {
+  const n = amostra.length;
+  const sorted = [...amostra].sort((a, b) => a - b);
+  let D = 0;
+  let onde = 0;
+  let i = 0;
+  while (i < n) {
+    const x = sorted[i] as number;
+    let j = i;
+    while (j < n && sorted[j] === x) j++;
+    const dDepois = Math.abs(j / n - cdfTeorica(x));
+    const dAntes = Math.abs(i / n - cdfTeorica(x - 1));
+    if (dDepois > D) {
+      D = dDepois;
+      onde = x;
+    }
+    if (dAntes > D) {
+      D = dAntes;
+      onde = x;
+    }
+    i = j;
+  }
+  return { D, onde };
+}
+
+/**
  * KS test com limiares Monte Carlo opcionais
  *
  * Correções (C-08, C-10):
@@ -104,23 +137,7 @@ export function ksTest(
     };
   }
 
-  const sorted = [...amostra].sort((a, b) => a - b);
-  let Dplus = 0;
-  let Dminus = 0;
-
-  for (let i = 0; i < n; i++) {
-    const x = sorted[i];
-    if (x === undefined) continue;
-    const tcdf = cdfTeorica(x);
-    // D+ = max_i |(i+1)/n - F(x_i)|
-    // D- = max_i |F(x_i) - i/n| (note: i/n not (i+1)/n)
-    const diffPlus = Math.abs((i + 1) / n - tcdf);
-    const diffMinus = Math.abs(tcdf - i / n);
-    if (diffPlus > Dplus) Dplus = diffPlus;
-    if (diffMinus > Dminus) Dminus = diffMinus;
-  }
-
-  const D = Math.max(Dplus, Dminus);
+  const { D } = ksStatisticDiscreto(amostra, cdfTeorica);
 
   let pValue: number;
   let interpretacao: KSTestResult['interpretacao'] = 'compativel';
@@ -964,15 +981,7 @@ function calibrarLimiaresMC(
       if (gaps.length > 10) {
         const p = k / universo;
         const cdfGeo = (x: number) => 1 - (1 - p) ** (x + 1);
-        const sorted = [...gaps].sort((a, b) => a - b);
-        let D = 0;
-        for (let i = 0; i < gaps.length; i++) {
-          const sortedVal = sorted[i];
-          if (sortedVal === undefined) continue;
-          const ecdf = (i + 1) / gaps.length;
-          const tcdf = cdfGeo(sortedVal);
-          D = Math.max(D, Math.abs(ecdf - tcdf));
-        }
+        const { D } = ksStatisticDiscreto(gaps, cdfGeo);
         ksDValues.push(D);
       }
 

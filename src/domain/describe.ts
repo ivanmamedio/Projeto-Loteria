@@ -53,7 +53,7 @@ export function descreverJogo(
   // Para outras modalidades, apenas o acerto máximo
   let denominador: bigint;
   if (modalidade.id === 'lotomania') {
-    // P(20 acertos) + P(0 acertos)
+    // P(20 acertos) + P(0 acertos), com 1/d = 1/p20 + 1/p0
     const p20 = oneIn(
       modalidade.universo,
       aposta,
@@ -61,7 +61,9 @@ export function descreverJogo(
       modalidade.dezenasSorteadas,
     );
     const p0 = oneIn(modalidade.universo, aposta, modalidade.dezenasSorteadas, 0);
-    denominador = p20 + p0;
+    // Soma das PROBABILIDADES: 1/d = 1/p20 + 1/p0  →  d = p20·p0 / (p20 + p0) (arredondado)
+    const soma = p20 + p0;
+    denominador = soma > 0n ? (2n * p20 * p0 + soma) / (2n * soma) : 0n;
   } else {
     denominador = oneIn(
       modalidade.universo,

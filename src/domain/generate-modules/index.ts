@@ -340,6 +340,13 @@ export function generateGames(
     throw new Error('Quantidade inválida (1 a 10).');
   }
 
+  const capacidade = capacidadeCombinatoria(dezenasValidas.length, tamanho);
+  if (capacidade < q) {
+    throw new Error(
+      `O conjunto de ${dezenasValidas.length} dezenas só permite ${capacidade} jogo(s) distinto(s) de ${tamanho} dezenas. Reduza a quantidade ou marque mais dezenas.`,
+    );
+  }
+
   let rng: IRandom;
   let seed: number;
   let seedExterno = false;
@@ -421,12 +428,13 @@ export function generateGames(
       resultado.fallbacksDestaIteracao[resultado.fallbacksDestaIteracao.length - 1];
     if (ultimoFallback) {
       const removidos = ultimoFallback.removidos;
-      const novaEstrategia = Array.isArray(opcoesAtuais?.estrategia)
-        ? opcoesAtuais!.estrategia!.filter((e: unknown) => {
-            const s = String(e).toLowerCase();
-            return !removidos.some((r) => s.includes(r.toLowerCase()));
-          })
-        : opcoesAtuais?.estrategia;
+      // Normaliza para lista de tokens (a UI envia string em E0..E4 e array no Combinado)
+      const tokensAtuais = asStringArray(
+        opt(opcoesAtuais, 'estrategia', 'strategy', 'metodo', 'method', 'modo', 'mode', 'E'),
+      );
+      const novaEstrategia = tokensAtuais.filter(
+        (t) => !removidos.some((r) => t.toLowerCase() === r.toLowerCase()),
+      );
 
       opcoesAtuais = {
         ...opcoesAtuais,
@@ -521,6 +529,7 @@ export function generateGames(
     usarE3Final && 'E3 (filtros)',
     usarE4Final && 'E4 (diversificação)',
   ].filter(Boolean) as string[];
+  if (estrategiasAtivasFinais.length === 0) estrategiasAtivasFinais.push('E0 (uniforme)');
 
   const result = allGames as Game[] & {
     games: Game[];
