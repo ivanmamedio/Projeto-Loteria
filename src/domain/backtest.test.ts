@@ -9,7 +9,7 @@ function mulberry32Int(rng: RngWithNext, min: number, max: number): number {
   return Math.floor((rng.next() as number) * (max - min + 1)) + min;
 }
 
-function generateRandomSorteio(rng: RngWithNext, k: number, universo: number, min: number = 1): number[] {
+function generateRandomSorteio(rng: RngWithNext, k: number, universo: number, min = 1): number[] {
   const pool = Array.from({ length: universo }, (_, i) => min + i);
   // Fisher-Yates shuffle
   for (let i = universo - 1; i > 0; i--) {
