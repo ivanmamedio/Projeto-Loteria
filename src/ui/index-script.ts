@@ -44,9 +44,6 @@ type GameMeta = {
     amostras: number;
   };
   janelaOtima?: number;
-  // GEN-03: Informações do histórico realmente utilizado
-  ultimoConcurso?: number;
-  ultimaData?: string;
 };
 
 // Geração na thread principal (web worker pode ser adicionado futuramente com plugin Vite adequado)
@@ -62,7 +59,16 @@ async function generate(
 ): Promise<{ games: GameResult[]; meta: GameMeta }> {
   // Run generation on main thread with progress updates
   // Use setTimeout to allow UI to update between phases
-  const { modalidade, dezenasMarcadas, opcoes, quantidade, historico, seed } = payload;
+  const {
+    modalidade,
+    dezenasMarcadas,
+    opcoes,
+    quantidade,
+    historico,
+    seed,
+    ultimoConcurso,
+    ultimoConcursoData,
+  } = payload;
 
   onProgress?.({ phase: 'weights', progress: 10, message: 'Iniciando...' });
 
@@ -89,8 +95,8 @@ async function generate(
 
   const metaCompleto: GameMeta = {
     ...generatedGames.meta,
-    ultimoConcurso: ultimoConcursoNumero,
-    ultimaData: ultimoConcursoData,
+    ultimoConcurso: ultimoConcurso ?? undefined,
+    ultimaData: ultimoConcursoData ?? undefined,
   };
 
   return { games, meta: metaCompleto };
@@ -110,6 +116,8 @@ type WorkerPayload = {
   quantidade: number;
   historico?: number[][];
   seed: number;
+  ultimoConcurso?: number;
+  ultimoConcursoData?: string;
 };
 
 // Elementos do hero
@@ -559,6 +567,8 @@ async function executarSorteio(
         quantidade: q,
         historico: concursos,
         seed: newSeed(),
+        ultimoConcurso: ultimoConcurso?.concurso,
+        ultimoConcursoData: ultimoConcurso?.data,
       },
       onProgress,
     );
