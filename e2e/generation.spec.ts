@@ -273,13 +273,12 @@ test.describe('Gerador Avançado - Validação Completa', () => {
 
     await aguardarGeracao(page, 'resultado-avancado');
 
-    // Deve mostrar alerta de erro
+    // Deve mostrar alerta de erro (fail-fast: capacidade combinatória insuficiente)
     const alert = page.locator('#resultado-avancado .alert-error');
     await expect(alert).toBeVisible();
     const alertText = await alert.textContent();
-    // Mensagem pode variar: "Não foi possível gerar jogos suficientes mesmo após fallbacks."
-    // ou "combinações distintas suficientes"
-    expect(alertText).toMatch(/jogos suficientes|combinações/);
+    // Nova mensagem do fail-fast (capacidadeCombinatoria check antes do loop)
+    expect(alertText).toMatch(/conjunto de \d+ dezenas só permite \d+ jogo\(s\) distinto\(s\)/);
   });
 
   test('Troca de modalidade limpa seleção manual', async ({ page }) => {
