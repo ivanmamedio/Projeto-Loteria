@@ -224,7 +224,9 @@ const janelaPadrao = 100;
 </Base>
 
 <script type="module">
-  import { pValorQuiQuadrado } from '../domain/stats';
+  import { pValorQuiQuadrado, distribuicaoAcertos, frequenciaDezenas, atrasoAcumulado } from '../domain/stats';
+  import { sampleWeighted } from '../domain/sampling';
+  import { mulberry32 } from '../domain/rng';
 
   const ESTRATEGIAS = [
     { id: 'E0', nome: 'E0 — Aleatório uniforme', cor: '#6b7280' },
@@ -247,79 +249,9 @@ const janelaPadrao = 100;
   let graficoBarrasInstancia: any = null;
   let graficoEvolucaoInstancia: any = null;
 
-  // Funções de domínio (reimplementadas no client - versões simplificadas)
-  function combinacoes(n: number, k: number): number {
-    if (k < 0 || k > n) return 0;
-    if (k === 0 || k === n) return 1;
-    const kk = Math.min(k, n - k);
-    let resultado = 1;
-    for (let i = 1; i <= kk; i++) {
-      resultado = Math.round((resultado * (n - kk + i)) / i);
-    }
-    return resultado;
-  }
-
-  function probabilidadeAcertos(universo: number, sorteados: number, apostados: number, acertos: number): number {
-    if (acertos < 0 || acertos > Math.min(sorteados, apostados)) return 0;
-    const favoraveis = combinacoes(sorteados, acertos) * combinacoes(universo - sorteados, apostados - acertos);
-    const total = combinacoes(universo, apostados);
-    if (total === 0) return 0;
-    return favoraveis / total;
-  }
-
-  function distribuicaoAcertosClient(universo: number, sorteados: number, apostados: number) {
-    const max = Math.min(sorteados, apostados);
-    const saida: { acertos: number; probabilidade: number }[] = [];
-    for (let j = 0; j <= max; j++) {
-      saida.push({
-        acertos: j,
-        probabilidade: probabilidadeAcertos(universo, sorteados, apostados, j),
-      });
-    }
-    return saida;
-  }
-
-  function frequenciaDezenas(registro: number[][]): Record<number, number> {
-    const freq: Record<number, number> = {};
-    for (const concursos of registro) {
-      for (const dezena of concursos) {
-        freq[dezena] = (freq[dezena] ?? 0) + 1;
-      }
-    }
-    return freq;
-  }
-
-  function atrasoAcumulado(registro: number[][], dezena: number): number {
-    const N = registro.length;
-    if (N === 0) return 0;
-    let ultimoIndice = -1;
-    for (let i = 0; i < N; i++) {
-      const sortido = registro[i] ?? [];
-      if (sortido.includes(dezena)) ultimoIndice = i;
-    }
-    if (ultimoIndice === -1) return N;
-    return N - 1 - ultimoIndice;
-  }
-
-  function sampleWeighted(pool: number[], weights: number[], k: number, rng: () => number): number[] {
-    return pool
-      .map((n, i) => ({ n, key: Math.log(rng() || Number.MIN_VALUE) / (weights[i] ?? 1) }))
-      .sort((a, b) => b.key - a.key)
-      .slice(0, k)
-      .map((x) => x.n)
-      .sort((a, b) => a - b);
-  }
-
-  function mulberry32(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-      a = (a + 0x6d2b79f5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
+  // SIM-01: Funções importadas do domínio (não reimplementadas)
+  // frequenciaDezenas, atrasoAcumulado, distribuicaoAcertos, probabilidadeAcertos, combinacoes
+  // sampleWeighted (com safeRng), mulberry32
 
   // Helper: carregar histórico real
   async function carregarHistorico(mod: string): Promise<number[][]> {
@@ -433,8 +365,8 @@ const janelaPadrao = 100;
       taxaAceitacaoCont++;
     }
 
-    // Distribuição teórica
-    const distTeorica = distribuicaoAcertosClient(universo, k, k);
+    // Distribuição teórica (usa função do domínio)
+    const distTeorica = distribuicaoAcertos(universo, k, k);
     const acertosEsp: Record<number, number> = {};
     for (const { acertos, probabilidade } of distTeorica) {
       acertosEsp[acertos] = Math.round(probabilidade * nTestes * 100) / 100;

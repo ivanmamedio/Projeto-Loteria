@@ -7,7 +7,7 @@
 
 import type { ModalidadeRegras } from '../rules';
 import { frequenciaDezenas } from '../stats';
-import type { CalibrationResult } from '../validation';
+import { calibrationTest } from '../validation';
 
 export function runCalibration(
   windowed: number[][],
@@ -67,14 +67,14 @@ export function runCalibration(
   const logLossMedio = logLoss / predicoes.length;
   const logLossUniformeMedio = logLossUniforme / predicoes.length;
 
-  // ECE não aplicável com predições constantes (placeholder)
-  const ece = 0;
+  // ECE calculado corretamente via calibrationTest (bins de probabilidade, confiança média vs frequência observada)
+  const eceResult = calibrationTest(predicoes, observacoes);
 
   return {
-    bins: 0,
-    resultados: [],
+    bins: eceResult.bins,
+    resultados: eceResult.resultados,
     brierScore,
-    ece,
+    ece: eceResult.ece,
     interpretacao:
       logLossMedio < logLossUniformeMedio ? 'melhor-que-uniforme' : 'pior-que-uniforme',
   };

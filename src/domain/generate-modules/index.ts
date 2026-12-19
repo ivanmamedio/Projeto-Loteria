@@ -4,7 +4,7 @@
  */
 
 import { getCacheStats } from '../combinatorics';
-import { validarJogoGerado } from '../guards';
+import { validarHistorico, validarJogoGerado } from '../guards';
 import { type IRandom, mulberry32, newSeed } from '../rng';
 import { maxUniverso, minUniverso, modalidadePorId } from '../rules';
 import { ultimosN } from '../stats';
@@ -158,6 +158,10 @@ function executarGeracao(
   let aceitos = 0;
   const fallbacksDestaIteracao: FallbackInfo[] = [];
 
+  // GEN-07: Timestamp único por lote (não por jogo)
+  const generatedAt = new Date().toISOString();
+  let jogoCounter = 0;
+
   if (!usarE4) {
     // Modo simples: gera jogos diretamente
     const result = generateCandidates(
@@ -170,12 +174,15 @@ function executarGeracao(
       maxTentativas,
       updateProgress,
     );
-    games = result.candidatos.map((dezenas, idx) => ({
-      id: `${modalidade.id}-${idx}-${new Date().toISOString()}`,
-      dezenas,
-      timestamp: new Date().toISOString(),
-      modalidade: request.modalidade,
-    }));
+    games = result.candidatos.map((dezenas) => {
+      jogoCounter++;
+      return {
+        id: `${modalidade.id}-${jogoCounter}-${generatedAt}`,
+        dezenas,
+        timestamp: generatedAt,
+        modalidade: request.modalidade,
+      };
+    });
     tentativas = result.tentativas;
     aceitos = result.aceitos;
 
@@ -281,12 +288,15 @@ function executarGeracao(
         onProgress?.({ phase: 'diversifying', progress, message });
       });
 
-      games = selecionados.map((dezenas, idx) => ({
-        id: `${modalidade.id}-${idx}-${new Date().toISOString()}`,
-        dezenas,
-        timestamp: new Date().toISOString(),
-        modalidade: request.modalidade,
-      }));
+      games = selecionados.map((dezenas) => {
+        jogoCounter++;
+        return {
+          id: `${modalidade.id}-${jogoCounter}-${generatedAt}`,
+          dezenas,
+          timestamp: generatedAt,
+          modalidade: request.modalidade,
+        };
+      });
     }
   }
 
@@ -340,6 +350,16 @@ export function generateGames(
     throw new Error('Quantidade inválida (1 a 10).');
   }
 
+  // GEN-01: Validar histórico antes de enviar ao motor
+  let historicoParaMotor: number[][] | undefined;
+  if (request.historico && request.historico.length > 0) {
+    const validacaoHistorico = validarHistorico(request.historico, request.modalidade);
+    if (!validacaoHistorico.valido) {
+      throw new Error(`Histórico inválido para ${request.modalidade}: ${validacaoHistorico.erro}`);
+    }
+    historicoParaMotor = request.historico;
+  }
+
   const capacidade = capacidadeCombinatoria(dezenasValidas.length, tamanho);
   if (capacidade < q) {
     throw new Error(
@@ -372,7 +392,8 @@ export function generateGames(
     return 100;
   })();
 
-  const concursos = extractConcursos(opcoesOriginais);
+  // Usar histórico validado da request quando disponível, senão fallback para opcoes (compatibilidade)
+  const concursos = historicoParaMotor ?? extractConcursos(opcoesOriginais);
   const janelaFinal = janelaReq;
   const windowed = concursos ? ultimosN(concursos, janelaFinal) : [];
   const janelaUsada = windowed.length > 0 ? windowed.length : janelaFinal;

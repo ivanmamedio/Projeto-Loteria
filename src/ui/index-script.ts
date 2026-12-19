@@ -59,7 +59,7 @@ async function generate(
 ): Promise<{ games: GameResult[]; meta: GameMeta }> {
   // Run generation on main thread with progress updates
   // Use setTimeout to allow UI to update between phases
-  const { modalidade, dezenasMarcadas, opcoes, quantidade, concursos, seed } = payload;
+  const { modalidade, dezenasMarcadas, opcoes, quantidade, historico, seed } = payload;
 
   onProgress?.({ phase: 'weights', progress: 10, message: 'Iniciando...' });
 
@@ -67,7 +67,7 @@ async function generate(
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const rng = mulberry32(seed);
-  const request = { modalidade, dezenasMarcadas, opcoes: { ...opcoes, concursos } };
+  const request = { modalidade, dezenasMarcadas, opcoes, historico };
 
   onProgress?.({ phase: 'candidates', progress: 30, message: 'Gerando candidatos...' });
 
@@ -99,7 +99,7 @@ type WorkerPayload = {
   dezenasMarcadas: number[];
   opcoes: Record<string, unknown>;
   quantidade: number;
-  concursos?: number[][];
+  historico?: number[][];
   seed: number;
 };
 
@@ -543,7 +543,7 @@ async function executarSorteio(
           janela: Math.max(1, Number(janela.value) || 100),
         },
         quantidade: q,
-        concursos,
+        historico: concursos,
         seed: newSeed(),
       },
       onProgress,

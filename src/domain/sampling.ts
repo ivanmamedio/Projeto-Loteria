@@ -15,8 +15,9 @@ function safeRng(rng: () => number): number {
   const u = rng();
   // Mulberry32 retorna [0, 1), mas pode retornar 0 exatamente
   // Clamp para (0, 1) para log seguro
-  if (u <= 0) return Number.MIN_VALUE;
-  if (u >= 1) return 1 - Number.MIN_VALUE;
+  // RNG-01: Usar Number.EPSILON (não Number.MIN_VALUE) para garantir intervalo aberto (0, 1)
+  if (u <= 0) return Number.EPSILON;
+  if (u >= 1) return 1 - Number.EPSILON;
   return u;
 }
 

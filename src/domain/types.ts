@@ -12,6 +12,12 @@ export interface GameRequest {
   readonly quantidade?: number;
   readonly tamanhoAposta?: number;
   readonly opcoes?: Record<string, unknown>;
+  /**
+   * Histórico de sorteios usados para estratégias baseadas em frequência/atraso (E1/E2).
+   * Cada sorteio é um array de dezenas sorteadas.
+   * Se não fornecido, o motor opera sem histórico (pesos uniformes E0).
+   */
+  readonly historico?: readonly number[][];
 }
 
 export interface Game {

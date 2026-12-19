@@ -147,7 +147,9 @@ export async function loadData<T extends LoteriaData = LoteriaData>(
         const dataAtual = new Date(`${c.data}T00:00:00Z`);
         if (prevData && dataAtual < prevData) {
           // Data fora de ordem estrita - aviso não bloqueante (dados podem ter sorteios no mesmo dia)
-          console.warn(`Concurso ${c.concurso}: data ${c.data} anterior à anterior ${prevData.toISOString().split('T')[0]} - ignorando ordenação`);
+          console.warn(
+            `Concurso ${c.concurso}: data ${c.data} anterior à anterior ${prevData.toISOString().split('T')[0]} - ignorando ordenação`,
+          );
         }
         prevData = dataAtual;
       }
