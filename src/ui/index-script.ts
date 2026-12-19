@@ -240,7 +240,7 @@ function atualizarBotao(): void {
 }
 
 function criarGameCard(
-  texto: string,
+  dezenas: number[],
   modalidade: string,
   isHero: boolean,
   index: number,
@@ -250,26 +250,31 @@ function criarGameCard(
 
   // Header
   const header = document.createElement('div');
-  header.className = 'game-card__header';
+  header.className = 'game-header';
   const spanIndex = document.createElement('span');
-  spanIndex.className = 'game-card__index';
+  spanIndex.className = 'game-title';
   spanIndex.textContent = `Jogo ${index}`;
   const spanMod = document.createElement('span');
-  spanMod.className = 'game-card__modalidade';
+  spanMod.className = 'game-badge';
   spanMod.textContent = modalidade.toUpperCase();
   header.appendChild(spanIndex);
   header.appendChild(spanMod);
   card.appendChild(header);
 
-  // Dezenas
+  // Dezenas - bolas individuais
   const dezenasDiv = document.createElement('div');
-  dezenasDiv.className = 'game-card__dezenas';
-  dezenasDiv.textContent = texto;
+  dezenasDiv.className = 'game-numbers';
+  for (const dezena of dezenas) {
+    const ball = document.createElement('span');
+    ball.className = 'result-ball';
+    ball.textContent = pad2(dezena);
+    dezenasDiv.appendChild(ball);
+  }
   card.appendChild(dezenasDiv);
 
   // Actions
   const actions = document.createElement('div');
-  actions.className = 'game-card__actions';
+  actions.className = 'game-actions';
 
   const btnCopy = criarBotaoAcao(
     'copy',
@@ -570,8 +575,9 @@ async function executarSorteio(
 
     for (let gi = 0; gi < lista.length; gi++) {
       const g = lista[gi] as GameResult;
-      const texto = g.dezenas.map((d: number) => pad2(d)).join(' - ');
-      const card = criarGameCard(texto, mod, isHero, gi + 1);
+      const dezenas = g.dezenas;
+      const texto = dezenas.map((d: number) => pad2(d)).join(' - ');
+      const card = criarGameCard(dezenas, mod, isHero, gi + 1);
       targetContainer.appendChild(card);
 
       // Bind actions
