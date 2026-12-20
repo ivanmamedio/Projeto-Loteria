@@ -79,8 +79,7 @@ describe('Contrato UI ↔ Domínio', () => {
 
       for (const { modalidade, dezenas } of testCases) {
         const request = createRequestWithDezenas(modalidade, dezenas);
-        const rng = mulberry32(123);
-        expect(() => generateGames(request, 1, rng)).not.toThrow();
+        expect(() => generateGames(request, 1, mulberry32(123))).not.toThrow();
       }
     });
 
@@ -88,17 +87,15 @@ describe('Contrato UI ↔ Domínio', () => {
       const request = createValidRequest({
         modalidade: 'invalida' as 'mega-sena' | 'lotofacil' | 'quina' | 'lotomania',
       });
-      const rng = mulberry32(123);
 
-      expect(() => generateGames(request, 1, rng)).toThrow();
+      expect(() => generateGames(request, 1, mulberry32(123))).toThrow();
     });
 
     it('deve aceitar pool completo (60 dezenas Mega-Sena)', () => {
       const dezenas = Array.from({ length: 60 }, (_, i) => i + 1);
       const request = createRequestWithDezenas('mega-sena', dezenas);
-      const rng = mulberry32(123);
 
-      const result = generateGames(request, 3, rng);
+      const result = generateGames(request, 3, mulberry32(123));
       expect(result.games).toHaveLength(3);
       for (const game of result.games) {
         expect(game.dezenas).toHaveLength(6);
@@ -112,18 +109,15 @@ describe('Contrato UI ↔ Domínio', () => {
     it('deve filtrar dezenas fora do universo (não lançar erro, apenas filtrar)', () => {
       // 61 é inválido para Mega-Sena (máximo 60) - deve ser filtrado, não lançar erro
       const request = createRequestWithDezenas('mega-sena', [61, 1, 2, 3, 4, 5, 6, 7]);
-      const rng = mulberry32(123);
 
       // O domínio filtra dezenas inválidas silenciosamente
       const result = generateGames(request, 1, mulberry32(123));
       expect(result.games).toHaveLength(1);
       // A dezena 61 deve ter sido filtrada
-      expect(result.games[0].dezenas).not.toContain(61);
+      expect(result.games[0]?.dezenas).not.toContain(61);
     });
 
     it('deve aceitar quantidade 1-10 (validação ocorre no domínio)', () => {
-      const rng = mulberry32(123);
-
       // 0 falha no domínio - passar 0 como segundo argumento
       const request0 = createValidRequest({ quantidade: 3 }); // request válido
       expect(() => generateGames(request0, 0, mulberry32(123))).toThrow();
@@ -154,7 +148,6 @@ describe('Contrato UI ↔ Domínio', () => {
           modalidade === 'lotomania' ? i : i + 1,
         );
         const request = createRequestWithDezenas(modalidade, dezenas);
-        const rng = mulberry32(123);
         const result = generateGames(request, 2, mulberry32(123));
 
         expect(result.games).toHaveLength(2);
@@ -166,7 +159,6 @@ describe('Contrato UI ↔ Domínio', () => {
 
     it('deve retornar meta com campos obrigatórios', () => {
       const request = createValidRequest({ modalidade: 'mega-sena' });
-      const rng = mulberry32(123);
       const result = generateGames(request, 3, mulberry32(123));
 
       const meta = result.meta;
@@ -193,7 +185,6 @@ describe('Contrato UI ↔ Domínio', () => {
         modalidade: 'mega-sena',
         opcoes: { estrategia: 'E1', filtros: false, diversificar: false },
       });
-      const rng = mulberry32(123);
       const result = generateGames(request, 3, mulberry32(123));
 
       const estrategias = result.meta.estrategiasAtivas;
@@ -210,7 +201,6 @@ describe('Contrato UI ↔ Domínio', () => {
         modalidade: 'mega-sena',
         opcoes: { estrategia: ['E1', 'E3', 'E4'], filtros: true, diversificar: true },
       });
-      const rng = mulberry32(123);
       const result = generateGames(request, 3, mulberry32(123));
 
       const estrategias = result.meta.estrategiasAtivas;
@@ -223,7 +213,6 @@ describe('Contrato UI ↔ Domínio', () => {
 
     it('deve retornar fallback quando aplicável', () => {
       const request = createRequestWithDezenas('mega-sena', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      const rng = mulberry32(123);
       const result = generateGames(request, 5, mulberry32(123));
 
       // Deve retornar algo
@@ -280,7 +269,6 @@ describe('Contrato UI ↔ Domínio', () => {
       // Mega-Sena: pool 60, aposta 6
       const dezenas = Array.from({ length: 60 }, (_, i) => i + 1);
       const request = createRequestWithDezenas('mega-sena', dezenas);
-      const rng = mulberry32(123);
       const result = generateGames(request, 5, mulberry32(123));
 
       expect(result.games).toHaveLength(5);
@@ -291,7 +279,6 @@ describe('Contrato UI ↔ Domínio', () => {
     it('Lotomania: pool 100, aposta fixa 50', () => {
       const dezenas = Array.from({ length: 100 }, (_, i) => i);
       const request = createRequestWithDezenas('lotomania', dezenas);
-      const rng = mulberry32(123);
       const result = generateGames(request, 3, mulberry32(123));
 
       expect(result.games).toHaveLength(3);
@@ -301,9 +288,8 @@ describe('Contrato UI ↔ Domínio', () => {
 
     it('pool menor que aposta deve falhar', () => {
       const request = createRequestWithDezenas('lotofacil', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-      const rng = mulberry32(123);
 
-      expect(() => generateGames(request, 1, rng)).toThrow();
+      expect(() => generateGames(request, 1, mulberry32(123))).toThrow();
     });
   });
 });

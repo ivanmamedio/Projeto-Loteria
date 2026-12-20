@@ -44,6 +44,10 @@ type GameMeta = {
     amostras: number;
   };
   janelaOtima?: number;
+  // GEN-03: Informações do último concurso e data realmente utilizados
+  ultimoConcurso?: number;
+  ultimaData?: string;
+  historicoDisponivel?: boolean;
 };
 
 // Geração na thread principal (web worker pode ser adicionado futuramente com plugin Vite adequado)

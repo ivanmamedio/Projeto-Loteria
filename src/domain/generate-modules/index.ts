@@ -368,6 +368,9 @@ export function generateGames(
     );
   }
 
+  // Garantir que concursos nunca seja undefined para o tipo de executarGeracao
+  let concursosParaMotor: number[][] | undefined;
+
   let rng: IRandom;
   let seed: number;
   let seedExterno = false;
@@ -394,7 +397,7 @@ export function generateGames(
   })();
 
   // Usar histórico validado da request quando disponível, senão fallback para opcoes (compatibilidade)
-  const concursos = historicoParaMotor ?? extractConcursos(opcoesOriginais);
+  const concursos = concursosParaMotor;
   const janelaFinal = janelaReq;
   const windowed = concursos ? ultimosN(concursos, janelaFinal) : [];
   const janelaUsada = windowed.length > 0 ? windowed.length : janelaFinal;

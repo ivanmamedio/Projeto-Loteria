@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { filtrosEquilibrio, verificaFiltros } from './filters';
 import { mulberry32 } from './rng';
 
-type RngWithNext = { next(): number; seed(s: number): void };
+type RngWithNext = { next(): number | undefined; seed(s: number): void };
 
 function mulberry32Int(rng: RngWithNext, min: number, max: number): number {
-  return Math.floor((rng.next() as number) * (max - min + 1)) + min;
+  return Math.floor(((rng.next() as number) ?? 0) * (max - min + 1)) + min;
 }
 
 function sorteioAleatorio(rng: RngWithNext, universo: number, k: number, min: number): number[] {

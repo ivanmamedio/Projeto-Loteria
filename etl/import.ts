@@ -19,6 +19,7 @@ interface Concurso {
 }
 
 interface DadosModalidade {
+  schemaVersion: number;
   modalidade: string;
   concursos: Concurso[];
   source: string;

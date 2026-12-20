@@ -85,7 +85,6 @@ function verificarDadosDesatualizados(ultimaData: string): {
 async function verificarUltimoConcursoComCAIXA(
   modalidade: string,
   ultimoConcursoLocal: number,
-  ultimaDataLocal: string,
 ): Promise<string | null> {
   const codigo = CAIXA_API_CODES[modalidade];
   if (!codigo) return null;
@@ -285,7 +284,6 @@ if (!existsSync(publicDataDir)) {
         const divergenciaCAIXA = await verificarUltimoConcursoComCAIXA(
           modalidade,
           ultimaConcurso.concurso,
-          ultimaConcurso.data,
         );
         if (divergenciaCAIXA) {
           warnings.push(divergenciaCAIXA);

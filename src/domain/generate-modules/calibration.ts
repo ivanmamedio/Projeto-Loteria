@@ -5,7 +5,7 @@
  * Compara com baseline uniforme.
  */
 
-import type { ModalidadeRegras } from '../rules';
+import type { CalibrationResult, ModalidadeRegras } from '../rules';
 import { frequenciaDezenas } from '../stats';
 import { calibrationTest } from '../validation';
 
