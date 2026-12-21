@@ -12,7 +12,6 @@ export interface PatternContext {
   fibonacciIntensidade?: number;
 }
 
-import { fibonacciFromOne } from './fibonacci';
 import { type ModalidadeId, minUniverso } from './rules';
 
 function zeros(n: number): number[] {
@@ -218,74 +217,6 @@ export function slidingWindowPesos(ctx: PatternContext): number[] {
   return normalizeWeights(pesos);
 }
 
-export function energiaPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas, modalidadeId } = ctx;
-  const min = minUniv(universo, modalidadeId);
-  const offset = min;
-  const M = universo;
-  const freq = frequenciaLocal(historico, universo);
-  const total = freq.reduce((a, b) => a + b, 0) || 1;
-  // Acoplamento J a partir de PMI (Hamiltoniano H = sum J_ij s_i s_j)
-  const J = pmiMatriz(historico, universo, modalidadeId);
-  const atrasos = dezenasValidas.map((d) => {
-    let ultimo = -1;
-    for (let i = 0; i < historico.length; i++) {
-      if (historico[i]?.includes(d)) ultimo = i;
-    }
-    if (ultimo === -1) return historico.length;
-    return historico.length - 1 - ultimo;
-  });
-  const pesos = dezenasValidas.map((d, i) => {
-    const idx = d - offset;
-    const f = (freq[idx] ?? 0) / total;
-    const a = atrasos[i] ?? 0;
-    // energia da dezena: acoplamento com dezenas frequentes + atraso + entropia
-    let acopl = 0;
-    const row = J[idx];
-    if (row) {
-      for (let j = 0; j < M; j++) {
-        const fj = (freq[j] ?? 0) / total;
-        acopl += (row[j] ?? 0) * fj;
-      }
-    }
-    const energia = -Math.log(f + 1e-6) + a / Math.max(1, historico.length) - acopl;
-    // free energy: U - T*S (T=1) -> peso = exp(-energia)
-    return Math.exp(-energia);
-  });
-  return normalizeWeights(pesos);
-}
-
-export function markovPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas, modalidadeId } = ctx;
-  if (historico.length < 2) return dezenasValidas.map(() => 1);
-  const ultimo = historico[historico.length - 1] ?? [];
-  const paresUltimo = ultimo.filter((d) => d % 2 === 0).length;
-  const transicao = new Array(universo).fill(0);
-  let totalTrans = 0;
-  const min = minUniv(universo, modalidadeId);
-  const offset = min;
-  for (let i = 0; i < historico.length - 1; i++) {
-    const atual = historico[i] ?? [];
-    const prox = historico[i + 1] ?? [];
-    const paresAtual = atual.filter((d) => d % 2 === 0).length;
-    if (paresAtual === paresUltimo) {
-      for (const d of prox) {
-        if (d >= min && d < min + universo) {
-          transicao[d - offset]++;
-          totalTrans++;
-        }
-      }
-    }
-  }
-  if (totalTrans === 0) return dezenasValidas.map(() => 1);
-  const pesos = dezenasValidas.map((d) => {
-    const idx = d - offset;
-    const p = (transicao[idx] ?? 0) / totalTrans;
-    return Math.max(0.1, p * universo);
-  });
-  return normalizeWeights(pesos);
-}
-
 export function gapsDesvio(dezenas: number[]): number {
   const sorted = [...dezenas].sort((a, b) => a - b);
   const gaps: number[] = [];
@@ -320,103 +251,6 @@ export function entropiaCombinacao(
   return H;
 }
 
-export function quantumWalkPesos(ctx: PatternContext): number[] {
-  const { historico, universo, dezenasValidas } = ctx;
-  const min = minUniv(universo);
-  const offset = min;
-  const N = universo;
-
-  // Semente: último sorteio (amplitude normalizada nos nós sorteados)
-  const ultimo = historico.length > 0 ? (historico[historico.length - 1] ?? []) : [];
-  const k = ultimo.length;
-  // Estado quântico: para cada nó sorteado, amplitude 1/√(2k) em ψ0 e ψ1,
-  // de modo que a soma total de probabilidades seja 1 (k * (1/(2k) + 1/(2k)) = 1).
-  const psi0 = new Array(N).fill(0);
-  const psi1 = new Array(N).fill(0);
-  const amp = k > 0 ? 1 / Math.sqrt(2 * k) : 0;
-  for (const d of ultimo) {
-    if (d >= min && d < min + universo) {
-      const idx = d - offset;
-      psi0[idx] = amp;
-      psi1[idx] = amp;
-    }
-  }
-
-  // Número de passos (escala com o universo)
-  const T = Math.min(8, Math.max(2, Math.floor(universo / 15)));
-
-  let cur0 = [...psi0];
-  let cur1 = [...psi1];
-
-  for (let t = 0; t < T; t++) {
-    const next0 = new Array(N).fill(0);
-    const next1 = new Array(N).fill(0);
-    // Hadamard coin + shift (cycle)
-    for (let i = 0; i < N; i++) {
-      const a0 = cur0[i] ?? 0;
-      const a1 = cur1[i] ?? 0;
-      // H: |0> -> (|0>+|1>)/√2 ; |1> -> (|0>-|1>)/√2
-      const h0 = (a0 + a1) / Math.sqrt(2);
-      const h1 = (a0 - a1) / Math.sqrt(2);
-      // Shift: moeda |0> move para esquerda, |1> para direita (ciclo)
-      // O Hadamard já normalizou (dividiu por √2); o shift apenas move as amplitudes.
-      const left = (i - 1 + N) % N;
-      const right = (i + 1) % N;
-      next0[left] = (next0[left] ?? 0) + h0;
-      next1[right] = (next1[right] ?? 0) + h1;
-    }
-    cur0 = next0;
-    cur1 = next1;
-  }
-
-  // Probabilidade de medida em cada nó: |ψ0|² + |ψ1|²
-  const prob = new Array(N).fill(0);
-  let totalProb = 0;
-  for (let i = 0; i < N; i++) {
-    prob[i] = (cur0[i] ?? 0) ** 2 + (cur1[i] ?? 0) ** 2;
-    totalProb += prob[i];
-  }
-
-  // Normalização explícita (garantir soma = 1)
-  if (totalProb > 0) {
-    for (let i = 0; i < N; i++) prob[i] /= totalProb;
-  } else {
-    // Fallback uniforme se algo der errado
-    for (let i = 0; i < N; i++) prob[i] = 1 / N;
-  }
-
-  // Debug: log se não unitário (apenas em dev)
-  // Não avisar quando k=0 (sem histórico) pois totalProb=0 é esperado e tratado pelo fallback
-  if (import.meta.env.DEV && k > 0 && Math.abs(totalProb - 1) > 1e-6) {
-    console.warn(`[quantumWalk] Norma não unitária: ${totalProb}`);
-  }
-
-  // Interferência construtiva com frequência histórica
-  const freq = frequenciaLocal(historico, universo);
-  const total = freq.reduce((a, b) => a + b, 0) || 1;
-  const pesos = dezenasValidas.map((d) => {
-    const idx = d - offset;
-    const amp = prob[idx] ?? 0;
-    const f = (freq[idx] ?? 0) / total;
-    // interferência: amplitude quântica modulada por frequência
-    return 1 + amp * (0.5 + f);
-  });
-  return normalizeWeights(pesos);
-}
-
-export function interferenciaPesos(freqPesos: number[], atrasoPesos: number[]): number[] {
-  const n = freqPesos.length;
-  const out = new Array(n);
-  for (let i = 0; i < n; i++) {
-    const f = freqPesos[i] ?? 1;
-    const a = atrasoPesos[i] ?? 1;
-    const construtiva = (f + a) / 2;
-    const destrutiva = Math.abs(f - a) / 2;
-    out[i] = Math.max(0.1, construtiva - 0.3 * destrutiva);
-  }
-  return normalizeWeights(out);
-}
-
 export function geometriaPesos(ctx: PatternContext): number[] {
   const { historico, universo, dezenasValidas } = ctx;
   if (historico.length === 0) return dezenasValidas.map(() => 1);
@@ -436,56 +270,6 @@ export function geometriaPesos(ctx: PatternContext): number[] {
     return 1 + (centroide[idx] ?? 0) * universo;
   });
   return normalizeWeights(pesos);
-}
-
-/**
- * Pesos baseados na presença/ausência de números de Fibonacci.
- * Ideia: combinações com proporção "natural" de números de Fibonacci
- * tendem a ter espaçamento mais equilibrado (análise de gaps / RMT).
- * NÃO altera probabilidade real — apenas diversifica o formato dos jogos.
- *
- * Se o histórico recente tem MAIS números de Fibonacci que o esperado teórico,
- * damos leve peso extra para números NÃO-Fibonacci (equilibrar), e vice-versa.
- *
- * Intensidade configurável (igual ao beta de E1/E2):
- * - Suave (0.5): bias ±7.5%
- * - Médio (1.0): bias ±15% (default)
- * - Forte (2.0): bias ±30%
- */
-export function fibonacciPesos(ctx: PatternContext): number[] {
-  const { dezenasValidas, universo, historico, fibonacciIntensidade = 1 } = ctx;
-  const fibs = fibonacciFromOne(50).filter((f) => f <= universo);
-  const fibSet = new Set(fibs);
-
-  // Proporção teórica de Fibonacci no universo (valores distintos)
-  const fibRatioTeorico = fibSet.size / universo;
-
-  // Proporção observada no histórico recente (últimos 20 concursos)
-  const recente = historico.slice(-20);
-  let fibFreq = 0;
-  let totalDezenas = 0;
-  for (const sorteio of recente) {
-    for (const d of sorteio) {
-      totalDezenas++;
-      if (fibSet.has(d)) fibFreq++;
-    }
-  }
-
-  // Sem histórico suficiente -> pesos neutros
-  if (totalDezenas === 0) {
-    return dezenasValidas.map(() => 1);
-  }
-
-  const fibRatioHistorico = fibFreq / totalDezenas;
-
-  // Bias base ±15% escalado pela intensidade
-  const biasBase = 0.15;
-  const bias = (fibRatioHistorico > fibRatioTeorico ? -biasBase : biasBase) * fibonacciIntensidade;
-
-  return dezenasValidas.map((d) => {
-    const isFib = fibSet.has(d);
-    return isFib ? 1 + bias : 1 - bias;
-  });
 }
 
 /**
