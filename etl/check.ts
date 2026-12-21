@@ -222,10 +222,10 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
     const ultimaConcurso = concursos[concursos.length - 1];
     if (!ultimaConcurso) return errors;
     const ultimaData = ultimaConcurso.data;
-    const { desatualizado, mensagem } = verificarDadosDesatualizados(ultimaData);
-    // Dados desatualizados = ERRO (bloqueia CI) para forçar atualização da fonte
-    if (desatualizado) {
-      errors.push(`❌ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
+    const { desatualizado, diasSemDados, mensagem } = verificarDadosDesatualizados(ultimaData);
+    // Dados desatualizados = aviso (não bloqueia CI), pois depende de fonte upstream externa
+    if (desatualizado || diasSemDados > 0) {
+      warnings.push(`⚠️ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
     }
   }
 
