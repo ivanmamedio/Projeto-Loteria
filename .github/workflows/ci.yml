@@ -134,7 +134,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Start preview server
-        run: npm run preview -- --port 4321 &
+        run: npm run preview -- --host --port 4321 &
         shell: bash
 
       - name: Wait for server
