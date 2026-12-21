@@ -79,7 +79,6 @@ async function generate(
   // Yield to event loop to allow UI update
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  const rng = mulberry32(seed);
   const request = { modalidade, dezenasMarcadas, opcoes, historico };
 
   onProgress?.({ phase: 'candidates', progress: 30, message: 'Gerando candidatos...' });
@@ -87,7 +86,8 @@ async function generate(
   // Yield to event loop
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  const generatedGames = generateGames(request, quantidade, rng, onProgress);
+  // Passa o número da seed (não o objeto rng) para que generateGames preserve a seed em meta.seed
+  const generatedGames = generateGames(request, quantidade, seed, onProgress);
 
   onProgress?.({ phase: 'complete', progress: 100, message: 'Concluído' });
 

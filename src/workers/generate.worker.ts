@@ -84,15 +84,16 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       // Validar modalidade
       modalidadePorId(modalidade);
 
-      // Adicionar concursos se fornecidos
-      if (concursos && concursos.length > 0) {
-        opcoes.concursos = concursos;
-      }
-
-      log('[Worker] Chamando generateGames', { modalidade, quantidade, opcoes });
+      // Adicionar concursos como historico na request (o motor le request.historico, nao opcoes.concursos)
+      log('[Worker] Chamando generateGames', {
+        modalidade,
+        quantidade,
+        opcoes,
+        concursosLength: concursos?.length,
+      });
 
       const resultado = generateGames(
-        { modalidade, dezenasMarcadas, opcoes },
+        { modalidade, dezenasMarcadas, opcoes, historico: concursos },
         quantidade,
         seed,
         (progress: ProgressData) => {

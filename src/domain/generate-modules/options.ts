@@ -46,8 +46,6 @@ export function betaFromOpcoes(opcoes: Record<string, unknown> | undefined): num
     medio: 1,
     médio: 1,
     medium: 1,
-    forte: 2,
-    strong: 2,
   };
   if (typeof intensidade === 'string' && mapa[intensidade.toLowerCase()] !== undefined) {
     return mapa[intensidade.toLowerCase()] as number;

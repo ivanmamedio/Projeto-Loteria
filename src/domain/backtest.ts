@@ -91,10 +91,10 @@ export function backtestWalkForward(
       modalidade: modalidadeId,
       dezenasMarcadas: dezenasValidas,
       tamanhoAposta,
+      historico: histAte,
       opcoes: {
         estrategia,
         janela,
-        concursos: histAte,
         filtros: true,
         diversificar: true,
         evitaCalendario: false,

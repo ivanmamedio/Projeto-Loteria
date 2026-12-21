@@ -216,4 +216,42 @@ describe('generate', () => {
       expect(d).toBeLessThanOrEqual(60);
     }
   });
+
+  // Regressão #1 (SUGESTOES_Projeto-Loteria.md): o histórico nunca chega no cálculo.
+  // Com a correção, E1 com histórico produz resultado diferente de E0 (mesma seed).
+  it('E1 com histórico produz resultado diferente de E0 (mesma seed)', () => {
+    const marcadas = Array.from({ length: 60 }, (_, i) => i + 1);
+    const HIST: number[][] = Array.from({ length: 50 }, (_, i) => {
+      const base = (i % 10) + 1;
+      return Array.from({ length: 6 }, (_, j) => ((base + j - 1) % 60) + 1);
+    });
+    const base = { modalidade: 'mega-sena' as const, dezenasMarcadas: marcadas };
+    const e0 = generateGames({ ...base, opcoes: { estrategia: 'e0' } }, 10, 123);
+    const e1 = generateGames(
+      { ...base, opcoes: { estrategia: 'e1', beta: 1 }, historico: HIST },
+      10,
+      123,
+    );
+    expect(e1.meta.historicoDisponivel).toBe(true);
+    expect(e1.games.map((g) => g.dezenas)).not.toEqual(e0.games.map((g) => g.dezenas));
+  });
+
+  // Regressão #1: opcoes.concursos (backtest/worker) também alimenta o motor.
+  it('opcoes.concursos (backtest/worker) também alimenta o motor', () => {
+    const TODAS = Array.from({ length: 60 }, (_, i) => i + 1);
+    const HIST: number[][] = Array.from({ length: 30 }, (_, i) => {
+      const base = (i % 10) + 1;
+      return Array.from({ length: 6 }, (_, j) => ((base + j - 1) % 60) + 1);
+    });
+    const r = generateGames(
+      {
+        modalidade: 'mega-sena',
+        dezenasMarcadas: TODAS,
+        opcoes: { estrategia: 'e1', concursos: HIST },
+      },
+      3,
+      1,
+    );
+    expect(r.meta.historicoDisponivel).toBe(true);
+  });
 });

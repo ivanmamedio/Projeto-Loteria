@@ -17,6 +17,36 @@ export interface WeightCalculationResult {
   atrasoDe: (d: number) => number;
 }
 
+/**
+ * Shrinkage (J6): encolhe frequências observadas em direção à média teórica
+ * quando o histórico não se distingue do acaso (teste χ² de uniformidade).
+ *
+ * - chi2 < df  → lambda = 0 → todas as frequências viram mu (E1 uniforme, "resposta honesta")
+ * - chi2 >> df → lambda → 1 → frequências quase inalteradas (sinal real)
+ *
+ * @param f - frequências observadas na janela (uma entrada por dezena do universo)
+ * @param universo - tamanho do universo (U)
+ * @param totalConcursos - número de concursos na janela (T)
+ * @param dezenasPorSorteio - dezenas sorteadas por concurso (k)
+ * @returns frequências ajustadas (fAdj) para usar no cálculo de pesos
+ */
+export function aplicarShrinkage(
+  f: readonly number[],
+  universo: number,
+  totalConcursos: number,
+  dezenasPorSorteio: number,
+): number[] {
+  const mu = (totalConcursos * dezenasPorSorteio) / universo;
+  const df = universo - 1;
+  let chi2 = 0;
+  for (const fi of f) {
+    const diff = fi - mu;
+    chi2 += (diff * diff) / mu;
+  }
+  const lambda = Math.max(0, 1 - df / chi2);
+  return f.map((x) => mu + lambda * (x - mu));
+}
+
 export function calculateWeights(
   dezenasValidas: number[],
   modalidade: ModalidadeRegras,
@@ -75,8 +105,19 @@ export function calculateWeights(
 
   if (usarE1) {
     // Usar média teórica sobre todo o universo para evitar viés
+    let freqParaPesos = freqArr;
+    if (windowed.length > 0) {
+      // Shrinkage (J6): puxa frequências observadas em direção à esperada
+      // quando o histórico não se distingue do acaso. lambda≈0 → E1 uniforme.
+      freqParaPesos = aplicarShrinkage(
+        freqArr,
+        modalidade.universo,
+        windowed.length,
+        modalidade.dezenasSorteadas,
+      );
+    }
     const w = frequencyWeights(
-      freqArr,
+      freqParaPesos,
       beta,
       modalidade.universo,
       windowed.length,
@@ -108,6 +149,13 @@ export function calculateWeights(
       fibonacciIntensidade: fibIntensidade,
     });
     weights = weights.map((x, i) => x * (pw[i] ?? 1));
+  }
+
+  // Teto na razão entre pesos (J6): impede amplificação extrema de ruído
+  // (ex: 7× / 0×). R = 2 mantém o viés moderado.
+  const R = 2;
+  for (let i = 0; i < weights.length; i++) {
+    weights[i] = Math.min(Math.max(weights[i], 1 / R), R);
   }
 
   // GEN-04: Validar pesos antes da amostragem
