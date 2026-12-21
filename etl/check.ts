@@ -31,6 +31,10 @@ const CAIXA_API_CODES: Record<string, string> = {
   lotomania: '4',
 };
 
+// Dados considerados desatualizados se passaram mais de 3 dias sem novo sorteio.
+// Quando desatualizado, o check FALHA (exit 1) para forçar atualização da fonte.
+const DIAS_LIMITE_DESATUALIZADO = 3;
+
 interface Concurso {
   concurso: number;
   data: string;
@@ -49,8 +53,6 @@ function isIsoDate(s: string): boolean {
 /**
  * Verifica se os dados estão desatualizados (mais de N dias sem sorteio)
  */
-const DIAS_LIMITE_DESATUALIZADO = 15;
-
 function verificarDadosDesatualizados(ultimaData: string): {
   desatualizado: boolean;
   diasSemDados: number;
@@ -221,9 +223,9 @@ function validateModalidade(modalidade: string, jsonPath: string): string[] {
     if (!ultimaConcurso) return errors;
     const ultimaData = ultimaConcurso.data;
     const { desatualizado, diasSemDados, mensagem } = verificarDadosDesatualizados(ultimaData);
-    // Dados desatualizados = warning (não bloqueia CI), pois depende de fonte upstream
-    if (desatualizado || diasSemDados > 0) {
-      warnings.push(`⚠️ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
+    // Dados desatualizados = ERRO (bloqueia CI) para forçar atualização da fonte
+    if (desatualizado) {
+      errors.push(`❌ ${modalidade}: ${mensagem} (último concurso ${ultimaData})`);
     }
   }
 
