@@ -1,6 +1,6 @@
 # Formato dos CSVs oficiais (T0.1)
 
-Fonte: LotoAgora (derivado da CAIXA), arquivos baixados em 2026-10-23.
+Fonte: LotoAgora (derivado da CAIXA), arquivos baixados em 2026-12-20.
 URL de origem: https://lotoagora.com.br/downloads/
 
 ## Características gerais
@@ -35,10 +35,10 @@ ordem_fonte;ordem_consultada_em
 
 | Modalidade | arquivo | linhas (concursos) | primeiro (mais antigo) | último (mais recente) |
 |---|---|---|---|---|
-| Mega-Sena | mega-sena.csv | 3073 | 1 (1996-03-11) | 3073 (2026-10-22) |
-| Lotofácil | lotofacil.csv | 3811 | 1 (2003-09-29) | 3811 (2026-10-22) |
-| Quina | quina.csv | 7149 | 1 (1994-03-13) | 7149 (2026-10-22) |
-| Lotomania | lotomania.csv | 2990 | 1 (1999-10-02) | 2990 (2026-10-21) |
+| Mega-Sena | mega-sena.csv | 3099 | 1 (1996-03-11) | 3099 (2026-12-15) |
+| Lotofácil | lotofacil.csv | 3859 | 1 (2003-09-29) | 3859 (2026-12-19) |
+| Quina | quina.csv | 7191 | 1 (1994-03-13) | 7191 (2026-12-19) |
+| Lotomania | lotomania.csv | 3013 | 1 (1999-10-02) | 3013 (2026-12-18) |
 
 ## Colunas relevantes para o ETL
 

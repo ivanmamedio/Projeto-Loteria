@@ -86065,10 +86065,238 @@
         48
       ],
       "acumulado": true
+    },
+    {
+      "concurso": 7173,
+      "data": "2026-11-29",
+      "dezenas": [
+        1,
+        20,
+        48,
+        54,
+        63
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7174,
+      "data": "2026-11-30",
+      "dezenas": [
+        2,
+        31,
+        33,
+        35,
+        76
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7175,
+      "data": "2026-12-01",
+      "dezenas": [
+        34,
+        49,
+        50,
+        59,
+        71
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7176,
+      "data": "2026-12-02",
+      "dezenas": [
+        5,
+        14,
+        30,
+        37,
+        61
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7177,
+      "data": "2026-12-03",
+      "dezenas": [
+        34,
+        49,
+        50,
+        59,
+        71
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7178,
+      "data": "2026-12-04",
+      "dezenas": [
+        20,
+        23,
+        26,
+        48,
+        79
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7179,
+      "data": "2026-12-06",
+      "dezenas": [
+        16,
+        19,
+        20,
+        35,
+        68
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7180,
+      "data": "2026-12-07",
+      "dezenas": [
+        15,
+        23,
+        29,
+        30,
+        74
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7181,
+      "data": "2026-12-08",
+      "dezenas": [
+        19,
+        49,
+        61,
+        63,
+        76
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7182,
+      "data": "2026-12-09",
+      "dezenas": [
+        2,
+        6,
+        16,
+        18,
+        29
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7183,
+      "data": "2026-12-10",
+      "dezenas": [
+        24,
+        35,
+        40,
+        50,
+        71
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7184,
+      "data": "2026-12-11",
+      "dezenas": [
+        3,
+        27,
+        36,
+        42,
+        79
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7185,
+      "data": "2026-12-13",
+      "dezenas": [
+        13,
+        18,
+        66,
+        76,
+        78
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7186,
+      "data": "2026-12-14",
+      "dezenas": [
+        22,
+        23,
+        39,
+        41,
+        72
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7187,
+      "data": "2026-12-15",
+      "dezenas": [
+        15,
+        19,
+        44,
+        52,
+        53
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7188,
+      "data": "2026-12-16",
+      "dezenas": [
+        1,
+        2,
+        14,
+        27,
+        50
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7189,
+      "data": "2026-12-17",
+      "dezenas": [
+        21,
+        33,
+        38,
+        64,
+        75
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7190,
+      "data": "2026-12-18",
+      "dezenas": [
+        24,
+        38,
+        60,
+        65,
+        67
+      ],
+      "acumulado": false
+    },
+    {
+      "concurso": 7191,
+      "data": "2026-12-19",
+      "dezenas": [
+        4,
+        24,
+        45,
+        54,
+        66
+      ],
+      "acumulado": false
     }
   ],
   "source": "LotoAgora (derivado da CAIXA)",
-  "updatedAt": "2026-12-21T01:50:16.484Z",
-  "ultimoConcurso": 7172,
-  "ultimaData": "2026-11-19"
+  "updatedAt": "2026-12-21T02:28:34.978Z",
+  "ultimoConcurso": 7191,
+  "ultimaData": "2026-12-19"
 }
