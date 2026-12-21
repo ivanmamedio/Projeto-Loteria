@@ -154,7 +154,7 @@ export function calculateWeights(
   // (ex: 7× / 0×). R = 2 mantém o viés moderado.
   const R = 2;
   for (let i = 0; i < weights.length; i++) {
-    weights[i] = Math.min(Math.max(weights[i], 1 / R), R);
+    weights[i] = Math.min(Math.max(weights[i] ?? 1, 1 / R), R);
   }
 
   // GEN-04: Validar pesos antes da amostragem

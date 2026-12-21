@@ -55,7 +55,6 @@ type GameMeta = {
 console.info('[UI] Using main thread for game generation');
 
 import { generateGames } from '../domain/generate';
-import { mulberry32 } from '../domain/rng';
 
 async function generate(
   payload: WorkerPayload,
@@ -79,7 +78,12 @@ async function generate(
   // Yield to event loop to allow UI update
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  const request = { modalidade, dezenasMarcadas, opcoes, historico };
+  const request = {
+    modalidade,
+    dezenasMarcadas,
+    opcoes,
+    ...(historico !== undefined ? { historico } : {}),
+  };
 
   onProgress?.({ phase: 'candidates', progress: 30, message: 'Gerando candidatos...' });
 
@@ -99,8 +103,8 @@ async function generate(
 
   const metaCompleto: GameMeta = {
     ...generatedGames.meta,
-    ultimoConcurso: ultimoConcurso ?? undefined,
-    ultimaData: ultimoConcursoData ?? undefined,
+    ...(ultimoConcurso !== undefined ? { ultimoConcurso } : {}),
+    ...(ultimoConcursoData !== undefined ? { ultimaData: ultimoConcursoData } : {}),
   };
 
   return { games, meta: metaCompleto };
@@ -118,7 +122,7 @@ type WorkerPayload = {
   dezenasMarcadas: number[];
   opcoes: Record<string, unknown>;
   quantidade: number;
-  historico?: number[][];
+  historico?: readonly number[][];
   seed: number;
   ultimoConcurso?: number;
   ultimoConcursoData?: string;
@@ -536,8 +540,9 @@ async function executarSorteio(
     const baseRaw = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
     const base = baseRaw ? `${baseRaw}/` : '/';
     const dataUrl = `${base}data/${mod}.json`;
-    const loadResult: LoadResult<{ concursos: { dezenas: number[]; data?: string }[] }> =
-      await loadData(dataUrl, mod);
+    const loadResult: LoadResult<{
+      concursos: { concurso: number; dezenas: number[]; data?: string }[];
+    }> = await loadData(dataUrl, mod);
     if (!loadResult.ok || !loadResult.data) {
       throw new Error(loadResult.error || 'Falha ao carregar dados');
     }
@@ -545,8 +550,6 @@ async function executarSorteio(
 
     // Extrair último concurso e data para exibição (GEN-03)
     const ultimoConcurso = loadResult.data.concursos[loadResult.data.concursos.length - 1];
-    const ultimoConcursoNumero = ultimoConcurso?.concurso;
-    const ultimoConcursoData = ultimoConcurso?.data;
 
     // Modo rápido usa E1 (frequência histórica); modo avançado usa estratégia selecionada
     const estrategiaGeracao =
@@ -571,8 +574,12 @@ async function executarSorteio(
         quantidade: q,
         historico: concursos,
         seed: newSeed(),
-        ultimoConcurso: ultimoConcurso?.concurso,
-        ultimoConcursoData: ultimoConcurso?.data,
+        ...(ultimoConcurso !== undefined
+          ? {
+              ultimoConcurso: ultimoConcurso.concurso,
+              ultimoConcursoData: ultimoConcurso.data,
+            }
+          : {}),
       },
       onProgress,
     );

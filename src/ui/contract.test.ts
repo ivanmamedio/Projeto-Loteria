@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type GameRequest, generateGames } from '../domain/generate';
 import { mulberry32 } from '../domain/rng';
-import { modalidadePorId } from '../domain/rules';
 
 /**
  * T-03: Contrato UI ↔ Domínio
@@ -25,8 +24,6 @@ import { modalidadePorId } from '../domain/rules';
  */
 
 describe('Contrato UI ↔ Domínio', () => {
-  const rng = mulberry32(12345);
-
   // Helper para criar request válido
   function createValidRequest(overrides: Partial<GameRequest> = {}): GameRequest {
     return {
@@ -51,7 +48,6 @@ describe('Contrato UI ↔ Domínio', () => {
     dezenas: number[],
     overrides: Partial<GameRequest> = {},
   ): GameRequest {
-    const regras = modalidadePorId(modalidade);
     return {
       modalidade,
       dezenasMarcadas: dezenas,

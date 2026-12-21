@@ -371,11 +371,12 @@ export function generateGames(
   // GEN-01: Validar histórico antes de enviar ao motor
   let historicoParaMotor: number[][] | undefined;
   if (request.historico && request.historico.length > 0) {
-    const validacaoHistorico = validarHistorico(request.historico, request.modalidade);
+    const historicoMutavel = [...request.historico] as number[][];
+    const validacaoHistorico = validarHistorico(historicoMutavel, request.modalidade);
     if (!validacaoHistorico.valido) {
       throw new Error(`Histórico inválido para ${request.modalidade}: ${validacaoHistorico.erro}`);
     }
-    historicoParaMotor = request.historico;
+    historicoParaMotor = historicoMutavel;
   }
 
   const capacidade = capacidadeCombinatoria(dezenasValidas.length, tamanho);
@@ -603,7 +604,10 @@ export function generateGames(
           ece: calibrationResult.ece,
           interpretacao: calibrationResult.interpretacao,
           bins: calibrationResult.bins,
-          amostras: calibrationResult.resultados.reduce((s, r) => s + r.n, 0),
+          amostras: calibrationResult.resultados.reduce(
+            (s: number, r: { n: number }) => s + r.n,
+            0,
+          ),
         },
       }
     : metaBase;

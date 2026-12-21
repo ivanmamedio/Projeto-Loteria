@@ -11,7 +11,7 @@ type GeneratePayload = {
   dezenasMarcadas: number[];
   opcoes: Record<string, unknown>;
   quantidade: number;
-  concursos?: number[][];
+  concursos?: readonly number[][];
   seed: number;
 };
 
@@ -93,7 +93,12 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       });
 
       const resultado = generateGames(
-        { modalidade, dezenasMarcadas, opcoes, historico: concursos },
+        {
+          modalidade,
+          dezenasMarcadas,
+          opcoes,
+          ...(concursos !== undefined ? { historico: concursos } : {}),
+        },
         quantidade,
         seed,
         (progress: ProgressData) => {

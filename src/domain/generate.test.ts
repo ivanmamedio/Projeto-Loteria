@@ -232,7 +232,7 @@ describe('generate', () => {
       10,
       123,
     );
-    expect(e1.meta.historicoDisponivel).toBe(true);
+    expect((e1.meta as { historicoDisponivel?: boolean }).historicoDisponivel).toBe(true);
     expect(e1.games.map((g) => g.dezenas)).not.toEqual(e0.games.map((g) => g.dezenas));
   });
 
@@ -252,6 +252,6 @@ describe('generate', () => {
       3,
       1,
     );
-    expect(r.meta.historicoDisponivel).toBe(true);
+    expect((r.meta as { historicoDisponivel?: boolean }).historicoDisponivel).toBe(true);
   });
 });
