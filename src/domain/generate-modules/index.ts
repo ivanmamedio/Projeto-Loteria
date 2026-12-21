@@ -39,37 +39,15 @@ interface FallbackInfo {
   estrategiasAtivasAntes?: string[];
 }
 
-/** Calcula capacidade combinatória: C(n, k) - quantos jogos distintos possíveis */
-function capacidadeCombinatoria(n: number, k: number): number {
-  if (k > n || k < 0) return 0;
-  if (k === 0 || k === n) return 1;
-  // Usar multiplicação/divisão iterativa para evitar overflow
-  let resultado = 1;
-  const kk = k > n - k ? n - k : k;
-  for (let i = 1; i <= kk; i++) {
-    resultado = Math.floor((resultado * (n - kk + i)) / i);
-    if (resultado > 1e12) return 1e12; // Cap para evitar números gigantes
-  }
-  return resultado;
-}
+/** Flags de estrategia resolvidas das opcoes. */
+export type EstrategiaFlags = { e0: boolean; e1: boolean; e2: boolean; e3: boolean; e4: boolean };
 
-/** Executa uma iteração de geração com opções específicas, retorna jogos + metadados + fallbacks desta iteração */
-function executarGeracao(
-  request: GameRequest,
-  opcoes: Record<string, unknown> | undefined,
-  q: number,
-  rng: IRandom,
-  dezenasValidas: number[],
-  tamanho: number,
-  modalidade: ReturnType<typeof modalidadePorId>,
-  windowed: number[][],
-  onProgress?: ProgressCallback,
-): {
-  games: Game[];
-  tentativas: number;
-  aceitos: number;
-  fallbacksDestaIteracao: FallbackInfo[];
-} {
+/**
+ * Resolve as flags de estrategia (E0-E4) a partir das opcoes.
+ * Centraliza a interpretacao dos aliases (~15 por estrategia) para evitar
+ * divergencia silenciosa entre o calculo de pesos e o meta final.
+ */
+function resolverEstrategia(opcoes: Record<string, unknown> | undefined): EstrategiaFlags {
   const estrategiaTokens = asStringArray(
     opt(opcoes, 'estrategia', 'strategy', 'metodo', 'method', 'modo', 'mode', 'E'),
   );
@@ -77,15 +55,6 @@ function executarGeracao(
     const v = opt(opcoes, k);
     return v === true || v === 1 || v === '1' || v === 'true';
   };
-
-  const beta = betaFromOpcoes(opcoes);
-  const evitaCal =
-    flag('evitaCalendario') ||
-    flag('evitaPadraoCalendario') ||
-    flag('calendario') ||
-    flag('evitaCal');
-  const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
-  const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
 
   const usarE0 =
     flag('E0') ||
@@ -119,6 +88,55 @@ function executarGeracao(
     flag('diversify') ||
     estrategiaTokens.some((t) => t === 'e4' || t === 'diversificar' || t === 'diversify');
 
+  return { e0: usarE0, e1: usarE1, e2: usarE2, e3: usarE3, e4: usarE4 };
+}
+
+/** Calcula capacidade combinatória: C(n, k) - quantos jogos distintos possíveis */
+function capacidadeCombinatoria(n: number, k: number): number {
+  if (k > n || k < 0) return 0;
+  if (k === 0 || k === n) return 1;
+  // Usar multiplicação/divisão iterativa para evitar overflow
+  let resultado = 1;
+  const kk = k > n - k ? n - k : k;
+  for (let i = 1; i <= kk; i++) {
+    resultado = Math.floor((resultado * (n - kk + i)) / i);
+    if (resultado > 1e12) return 1e12; // Cap para evitar números gigantes
+  }
+  return resultado;
+}
+
+/** Executa uma iteração de geração com opções específicas, retorna jogos + metadados + fallbacks desta iteração */
+function executarGeracao(
+  request: GameRequest,
+  opcoes: Record<string, unknown> | undefined,
+  q: number,
+  rng: IRandom,
+  dezenasValidas: number[],
+  tamanho: number,
+  modalidade: ReturnType<typeof modalidadePorId>,
+  windowed: number[][],
+  onProgress?: ProgressCallback,
+): {
+  games: Game[];
+  tentativas: number;
+  aceitos: number;
+  fallbacksDestaIteracao: FallbackInfo[];
+} {
+  const { e0: usarE0, e1: usarE1, e2: usarE2, e3: usarE3, e4: usarE4 } = resolverEstrategia(opcoes);
+
+  const beta = betaFromOpcoes(opcoes);
+  const flag = (k: string) => {
+    const v = opt(opcoes, k);
+    return v === true || v === 1 || v === '1' || v === 'true';
+  };
+  const evitaCal =
+    flag('evitaCalendario') ||
+    flag('evitaPadraoCalendario') ||
+    flag('calendario') ||
+    flag('evitaCal');
+  const usarPadroes = flag('padroes') || flag('patterns') || flag('patternWeights') || flag('p');
+  const usarSA = flag('sa') || flag('simulatedAnnealing') || flag('useSA');
+
   const temEstrategia = usarE0 || usarE1 || usarE2 || usarE3 || usarE4;
   const usarE0Final = temEstrategia ? usarE0 : true;
 
@@ -131,7 +149,6 @@ function executarGeracao(
     usarE1,
     usarE2,
     beta,
-    evitaCal,
     usarPadroes,
   );
 
@@ -505,44 +522,13 @@ export function generateGames(
   const cacheStats = getCacheStats();
 
   // Determinar estratégias ativas FINAIS (após fallbacks)
-  const estrategiaTokens = asStringArray(
-    opt(opcoesAtuais, 'estrategia', 'strategy', 'metodo', 'method', 'modo', 'mode', 'E'),
-  );
-  const flag = (k: string) => {
-    const v = opt(opcoesAtuais, k);
-    return v === true || v === 1 || v === '1' || v === 'true';
-  };
-  const usarE0Final =
-    flag('E0') ||
-    flag('e0') ||
-    estrategiaTokens.some(
-      (t) => t === 'e0' || t === 'uniforme' || t === 'aleatorio' || t === 'random',
-    );
-  const usarE1Final =
-    flag('E1') ||
-    flag('e1') ||
-    flag('frequentes') ||
-    flag('maisFrequentes') ||
-    estrategiaTokens.some((t) => t === 'e1' || t === 'frequentes' || t === 'maisFrequentes');
-  const usarE2Final =
-    flag('E2') ||
-    flag('e2') ||
-    flag('atrasadas') ||
-    flag('maisAtrasadas') ||
-    estrategiaTokens.some((t) => t === 'e2' || t === 'atrasadas' || t === 'maisAtrasadas');
-  const usarE3Final =
-    flag('E3') ||
-    flag('e3') ||
-    flag('filtros') ||
-    flag('filtro') ||
-    flag('equilibrio') ||
-    estrategiaTokens.some((t) => t === 'e3' || t === 'filtros' || t === 'equilibrio');
-  const usarE4Final =
-    flag('E4') ||
-    flag('e4') ||
-    flag('diversificar') ||
-    flag('diversify') ||
-    estrategiaTokens.some((t) => t === 'e4' || t === 'diversificar' || t === 'diversify');
+  const {
+    e0: usarE0Final,
+    e1: usarE1Final,
+    e2: usarE2Final,
+    e3: usarE3Final,
+    e4: usarE4Final,
+  } = resolverEstrategia(opcoesAtuais);
 
   const estrategiasAtivasFinais = [
     usarE0Final && 'E0 (uniforme)',

@@ -56,7 +56,6 @@ export function calculateWeights(
   usarE1: boolean,
   usarE2: boolean,
   beta: number,
-  _evitaCal: boolean,
   usarPadroes = false,
 ): WeightCalculationResult {
   const freqRec = windowed.length > 0 ? frequenciaDezenas(windowed) : {};
