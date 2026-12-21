@@ -1,4 +1,4 @@
-# SDD ledger — plan: C:\Users\carlo\Documents\Projeto-Loteria\PLANO_DE_CORRECOES.md
+# SDD ledger — plan: PLANO_DE_CORRECOES.md
 
 Task 1: A1 + A2 — Lotomania tamanho de aposta (50) + faixa válida (0–99) — complete (commits fa43162, tests: npm run test:unit → 145 passed)
 
