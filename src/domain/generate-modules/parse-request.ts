@@ -3,7 +3,12 @@
  * Usa guards.ts como fonte única de validação (evita duplicação/divergência).
  */
 
-import { sanitizarDezenas, validarDezenasUniverso, validarParametrosGeracao } from '../guards';
+import {
+  sanitizarDezenas,
+  validarDezenasUniverso,
+  validarHistorico,
+  validarParametrosGeracao,
+} from '../guards';
 import type { GameRequest, ModalidadeId } from '../types';
 
 export function parseRequest(input: unknown): GameRequest {
@@ -54,11 +59,25 @@ export function parseRequest(input: unknown): GameRequest {
     opcoes = obj.opcoes as Record<string, unknown>;
   }
 
+  // AUD-03: Preservar histórico quando fornecido, validando antes de retornar
+  let historico: readonly number[][] | undefined;
+  if (obj.historico !== undefined) {
+    if (!Array.isArray(obj.historico)) {
+      throw new Error('Histórico deve ser um array de concursos.');
+    }
+    const validacaoHistorico = validarHistorico(obj.historico as number[][], modalidadeId);
+    if (!validacaoHistorico.valido) {
+      throw new Error(validacaoHistorico.erro);
+    }
+    historico = obj.historico as number[][];
+  }
+
   return {
     modalidade: modalidadeId,
     dezenasMarcadas: dezenas,
     ...(quantidade !== undefined ? { quantidade } : {}),
     ...(tamanhoAposta !== undefined ? { tamanhoAposta } : {}),
     ...(opcoes !== undefined ? { opcoes } : {}),
+    ...(historico !== undefined ? { historico } : {}),
   } as GameRequest;
 }

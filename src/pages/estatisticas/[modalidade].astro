@@ -51,7 +51,7 @@ const raw = JSON.parse(readFileSync(dataPath, 'utf8')) as { concursos: { dezenas
 const concursos = raw.concursos.map((c) => c.dezenas);
 
 const freq = frequenciaDezenas(concursos);
-const chi = quiQuadrado(concursos, regras.universo);
+const chi = quiQuadrado(concursos, regras.universo, regras.id === 'lotomania' ? 0 : 1);
 const varSoma = varianciaSomaDezenas(concursos, regras.universo);
 const paridade = distribuicaoPares(concursos);
 

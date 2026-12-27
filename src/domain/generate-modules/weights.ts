@@ -18,6 +18,15 @@ export interface WeightCalculationResult {
 }
 
 /**
+ * Retorna todas as dezenas do universo da modalidade.
+ * Lotomania: 0..99 (início 0). Demais: 1..universo (início 1).
+ */
+export function universoCompleto(modalidade: ModalidadeRegras): number[] {
+  const inicio = modalidade.id === 'lotomania' ? 0 : 1;
+  return Array.from({ length: modalidade.universo }, (_, i) => inicio + i);
+}
+
+/**
  * Shrinkage (J6): encolhe frequências observadas em direção à média teórica
  * quando o histórico não se distingue do acaso (teste χ² de uniformidade).
  *
@@ -61,7 +70,25 @@ export function calculateWeights(
   const freqRec = windowed.length > 0 ? frequenciaDezenas(windowed) : {};
   const atrasoDe = (d: number) => (windowed.length > 0 ? atrasoAcumulado(windowed, d) : 0);
 
-  const freqArr = dezenasValidas.map((d) => freqRec[d] ?? 0);
+  // AUD-01: Calcular shrinkage sobre o UNIVERSO COMPLETO, depois selecionar
+  // os pesos das dezenas elegíveis. Nunca calcular estatística de uniformidade
+  // sobre um subconjunto de dezenas marcadas pelo usuário.
+  const universo = universoCompleto(modalidade);
+  const freqGlobalArr = universo.map((d) => freqRec[d] ?? 0);
+
+  const freqAjustadaGlobal =
+    windowed.length > 0
+      ? aplicarShrinkage(
+          freqGlobalArr,
+          modalidade.universo,
+          windowed.length,
+          modalidade.dezenasSorteadas,
+        )
+      : freqGlobalArr;
+
+  const frequenciasPorDezena = new Map(universo.map((d, i) => [d, freqAjustadaGlobal[i] ?? 0]));
+
+  const freqArr = dezenasValidas.map((d) => frequenciasPorDezena.get(d) ?? 0);
   const atrasoArr = dezenasValidas.map((d) => atrasoDe(d));
 
   const freqOverride = opcoes?.frequencias ?? opcoes?.frequencies ?? opcoes?.freq ?? opcoes?.f;
@@ -97,9 +124,16 @@ export function calculateWeights(
   let weights = dezenasValidas.map(() => 1);
   if (pesosOverride !== undefined) {
     const arr = toNumberArray(pesosOverride, false);
-    weights = dezenasValidas.map((_, i) =>
-      Number.isFinite(arr[i] ?? Number.NaN) ? (arr[i] as number) : 1,
-    );
+    // AUD-07: validar pesos manuais antes de qualquer uso
+    for (let i = 0; i < dezenasValidas.length; i++) {
+      const p = arr[i];
+      if (!Number.isFinite(p) || p < 0) {
+        throw new Error(
+          `Peso manual inválido para dezena ${dezenasValidas[i]}: ${p}. Pesos devem ser finitos e não negativos.`,
+        );
+      }
+    }
+    weights = dezenasValidas.map((_, i) => arr[i] ?? 1);
   }
 
   if (usarE1) {
@@ -127,6 +161,13 @@ export function calculateWeights(
   if (usarE2) {
     const w = atrasoWeights(atrasoArr, beta);
     weights = weights.map((x, i) => x * (w[i] ?? 1));
+  }
+  // AUD-07: E0 (uniforme) não pode ser combinado com E1 (frequência) ou E2 (atraso).
+  // São semanticamente contraditórios: E0 diz "todas iguais", E1/E2 dizem "priorize algumas".
+  if (usarE0 && (usarE1 || usarE2)) {
+    throw new Error(
+      'Configuração contraditória: E0 (uniforme) não pode ser combinado com E1 (frequência) ou E2 (atraso). Escolha uma estratégia por vez.',
+    );
   }
   if (!usarE1 && !usarE2 && usarE0) {
     weights = dezenasValidas.map(() => 1);

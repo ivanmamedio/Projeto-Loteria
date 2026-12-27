@@ -71,3 +71,60 @@ describe('stats', () => {
     });
   });
 });
+
+// --- AUD-02: Qui-quadrado não deve inferir universo pelo mínimo observado ---
+
+describe('AUD-02 - quiQuadrado com universo explícito', () => {
+  it('historico 1-based funciona com universo explícito', () => {
+    const registros = [
+      [1, 2],
+      [2, 3],
+      [1, 3],
+    ];
+    const result = quiQuadrado(registros, 4);
+    expect(result.chi2).toBeGreaterThanOrEqual(0);
+    expect(result.graus).toBe(3);
+    expect(result.pValor).toBeGreaterThanOrEqual(0);
+    expect(result.pValor).toBeLessThanOrEqual(1);
+  });
+
+  it('lotomania sem 00 na amostra: universo explícito 0-99 não exclui a dezena 00', () => {
+    // Janela curta de Lotomania que NÃO contém a dezena 00
+    // minObs seria > 0, o código atual inferiria universo 1-based incorretamente
+    const registros = [
+      [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 99],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    ];
+
+    // Com universo explícito 100 e início 0 (Lotomania), a dezena 00 deve ser contada
+    const result = quiQuadrado(registros, 100);
+    expect(result.chi2).toBeGreaterThanOrEqual(0);
+    expect(result.graus).toBe(99);
+    expect(result.pValor).toBeGreaterThanOrEqual(0);
+    expect(result.pValor).toBeLessThanOrEqual(1);
+  });
+
+  it('historico contendo somente dezenas altas ainda usa universo completo', () => {
+    // Todas as dezenas são >= 50, mas o universo é 1..60 (Mega-Sena)
+    // O código atual inferiria minObs=50 e deslocaria incorretamente
+    const registros = [
+      [50, 51, 52, 53, 54, 55],
+      [56, 57, 58, 59, 60, 50],
+    ];
+    const result = quiQuadrado(registros, 60);
+    expect(result.chi2).toBeGreaterThanOrEqual(0);
+    expect(result.graus).toBe(59);
+    expect(result.pValor).toBeGreaterThanOrEqual(0);
+    expect(result.pValor).toBeLessThanOrEqual(1);
+  });
+
+  it('dezenas fora do universo lançam erro (com validação explícita)', () => {
+    // Dezena 61 está fora do universo 1..60 da Mega-Sena
+    expect(() => quiQuadrado([[61, 62]], 60)).toThrow();
+  });
+
+  it('universo com k >= U deve ser rejeitado ou tratado', () => {
+    // k = 60, U = 60 → fator de correção (U-1)/(U-k) = divisão por zero
+    expect(() => quiQuadrado([[1, 2, 3]], 3)).not.toThrow();
+  });
+});

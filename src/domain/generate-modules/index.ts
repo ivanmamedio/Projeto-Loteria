@@ -368,15 +368,17 @@ export function generateGames(
     throw new Error('Quantidade inválida (1 a 10).');
   }
 
-  // GEN-01: Validar histórico antes de enviar ao motor
-  let historicoParaMotor: number[][] | undefined;
-  if (request.historico && request.historico.length > 0) {
-    const historicoMutavel = [...request.historico] as number[][];
-    const validacaoHistorico = validarHistorico(historicoMutavel, request.modalidade);
-    if (!validacaoHistorico.valido) {
-      throw new Error(`Histórico inválido para ${request.modalidade}: ${validacaoHistorico.erro}`);
-    }
-    historicoParaMotor = historicoMutavel;
+  const opcoesOriginais = request.opcoes as Record<string, unknown> | undefined;
+
+  // AUD-06: Resolver fonte do histórico primeiro, validar depois, uma única vez.
+  // Precedência: 1) request.historico (inclusive array vazio explícito)
+  //              2) opcoes.concursos legado somente quando request.historico for undefined
+  //              3) Nenhum histórico quando ambas estiverem ausentes
+  const historicoBruto: number[][] = request.historico ?? extractConcursos(opcoesOriginais) ?? [];
+
+  const validacaoHistorico = validarHistorico(historicoBruto, request.modalidade);
+  if (!validacaoHistorico.valido) {
+    throw new Error(`Histórico inválido para ${request.modalidade}: ${validacaoHistorico.erro}`);
   }
 
   const capacidade = capacidadeCombinatoria(dezenasValidas.length, tamanho);
@@ -398,7 +400,6 @@ export function generateGames(
     seedExterno = true;
   }
 
-  const opcoesOriginais = request.opcoes as Record<string, unknown> | undefined;
   const calibrar = opt(opcoesOriginais, 'calibrar', 'calibration') === true;
 
   const janelaReq = (() => {
@@ -411,11 +412,12 @@ export function generateGames(
     return 100;
   })();
 
-  // Usar histórico validado da request quando disponível, senão fallback para opcoes (compatibilidade)
-  const concursos = historicoParaMotor ?? extractConcursos(opcoesOriginais);
-  const janelaFinal = janelaReq;
-  const windowed = concursos ? ultimosN(concursos, janelaFinal) : [];
-  const janelaUsada = windowed.length > 0 ? windowed.length : janelaFinal;
+  // AUD-04: Janela real = min(solicitada, disponível). Nunca informar solicitada quando histórico está vazio.
+  const concursos = historicoBruto;
+  const janelaSolicitada = janelaReq;
+  const windowed = ultimosN(concursos, janelaSolicitada);
+  const janelaReal = windowed.length;
+  const historicoDisponivel = janelaReal > 0;
 
   // Progress: pesos calculados
   onProgress?.({ phase: 'weights', progress: 10, message: 'Calculando pesos das dezenas...' });
@@ -579,9 +581,9 @@ export function generateGames(
     algorithmVersion: ALGORITHM_VERSION,
     seed,
     seedExterno,
-    janela: janelaUsada,
-    janelaSolicitada: janelaReq,
-    janelaReal: janelaUsada,
+    janela: janelaReal,
+    janelaSolicitada,
+    janelaReal,
     taxaAceitacao: totalTentativas > 0 ? totalAceitos / totalTentativas : 1,
     estrategiasAtivas: estrategiasAtivasFinais,
     tamanhoAposta: tamanho,
@@ -593,7 +595,7 @@ export function generateGames(
     cacheSize: cacheStats.comb + cacheStats.factorial,
     fallbackDepth,
     fallback: allFallbacks.length > 0 ? allFallbacks : undefined,
-    historicoDisponivel: windowed.length > 0,
+    historicoDisponivel,
   };
 
   result.meta = calibrationResult

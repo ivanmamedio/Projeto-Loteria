@@ -70,6 +70,10 @@ function validateConcurso(
   for (let j = 0; j < dezenas.length; j++) {
     const d = dezenas[j]!;
     if (!Number.isInteger(d)) return `Concurso ${index}: dezena não inteira`;
+    // AUD-05: validar faixa de cada dezena
+    if (d < rule.min || d > rule.max) {
+      return `Concurso ${index}: dezena ${d} fora da faixa [${rule.min}, ${rule.max}]`;
+    }
     if (j > 0 && d < dezenas[j - 1]!) {
       sorted = false;
     }
@@ -78,7 +82,6 @@ function validateConcurso(
   }
   if (!sorted) return `Concurso ${index}: dezenas não ordenadas`;
 
-  // faixa e faixa específica por modalidade (será validado separadamente)
   return null;
 }
 
@@ -93,13 +96,18 @@ export async function loadData<T extends LoteriaData = LoteriaData>(
     }
     const json = (await res.json()) as T;
 
+    // AUD-05: validar JSON null antes de acessar propriedades
+    if (!json || typeof json !== 'object') {
+      return { ok: false, error: 'Resposta JSON inválida.' };
+    }
+
     // Exigir schemaVersion suportada
     if (json.schemaVersion === undefined || json.schemaVersion !== 1) {
       return { ok: false, error: 'Versão de schema incompatível ou ausente.' };
     }
 
     // Exigir estrutura completa: concursos obrigatório e não vazio
-    if (!json || typeof json !== 'object' || !Array.isArray((json as LoteriaData).concursos)) {
+    if (!Array.isArray((json as LoteriaData).concursos)) {
       return { ok: false, error: 'Estrutura inválida: "concursos" obrigatório.' };
     }
     const loteriaData = json as LoteriaData;
@@ -129,7 +137,7 @@ export async function loadData<T extends LoteriaData = LoteriaData>(
         if (concursoNum <= 0 || !Number.isInteger(concursoNum)) {
           return { ok: false, error: `Concurso ${i}: número inválido` };
         }
-        if (concursoNum in concursoSet)
+        if (concursoSet.has(concursoNum))
           return { ok: false, error: `Concurso ${concursoNum}: duplicado` };
         concursoSet.add(concursoNum);
         if (prevConcurso > 0 && concursoNum <= prevConcurso) {
@@ -146,10 +154,11 @@ export async function loadData<T extends LoteriaData = LoteriaData>(
         }
         const dataAtual = new Date(`${c.data}T00:00:00Z`);
         if (prevData && dataAtual < prevData) {
-          // Data fora de ordem estrita - aviso não bloqueante (dados podem ter sorteios no mesmo dia)
-          console.warn(
-            `Concurso ${c.concurso}: data ${c.data} anterior à anterior ${prevData.toISOString().split('T')[0]} - ignorando ordenação`,
-          );
+          // AUD-09: datas decrescentes são inconsistência, não aviso silencioso
+          return {
+            ok: false,
+            error: `Concurso ${c.concurso}: data anterior ao concurso precedente`,
+          };
         }
         prevData = dataAtual;
       }

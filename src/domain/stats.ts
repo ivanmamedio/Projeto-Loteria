@@ -154,29 +154,35 @@ export function pValorQuiQuadrado(chi2: number, graus: number): number {
 // Correção de população finita: cada concurso sorteia k dezenas sem reposição de N.
 // A variância da contagem de cada dezena é E·(1 - k/N), logo o χ² de Pearson tem
 // média ≈ N - k. O fator de correção é 1 / (1 - k/N) = N / (N - k).
+//
+// AUD-02: A origem do universo (inicioUniverso) deve ser passada explicitamente.
+// Nunca inferir a partir do mínimo observado na amostra.
 export function quiQuadrado(
   registros: number[][],
   universo: number,
+  inicioUniverso = 1,
 ): { chi2: number; graus: number; pValor: number } {
   const totalConcursos = registros.length;
   const dezenasPorSorteio = registros[0]?.length ?? 0;
   const k = dezenasPorSorteio; // números sorteados por concurso
 
-  // Determina se as dezenas são 0-based (ex.: Lotomania) ou 1-based.
-  let minObs = Number.POSITIVE_INFINITY;
+  const offset = inicioUniverso;
+
+  // Validar que todas as dezenas estão dentro do universo [inicioUniverso, inicioUniverso + universo)
   for (const sorteio of registros) {
     for (const d of sorteio) {
-      if (d < minObs) minObs = d;
+      const indice = d - offset;
+      if (indice < 0 || indice >= universo) {
+        throw new Error(`Dezena fora do universo: ${d}`);
+      }
     }
   }
-  const zeroBased = minObs === 0;
-  const offset = zeroBased ? 0 : 1;
 
   // Contar ocorrencias
   const contagens = new Array(universo).fill(0);
   for (const sorteio of registros) {
     for (const d of sorteio) {
-      if (d >= offset && d < offset + universo) contagens[d - offset]++;
+      contagens[d - offset]++;
     }
   }
 
